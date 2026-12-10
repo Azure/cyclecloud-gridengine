@@ -1,0 +1,12 @@
+[Unit]
+Description=Univa Grid Engine Execd
+After=network.target remote-fs.target
+
+[Service]
+Type=forking
+KillMode=process
+ExecStart=/bin/sh __SGE_ROOT__/__SGE_CELL__/common/sgeexecd start
+ExecStop=/bin/sh __SGE_ROOT__/__SGE_CELL__/common/sgeexecd stop
+
+[Install]
+WantedBy=multi-user.target

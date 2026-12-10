@@ -22,6 +22,7 @@ Autoscale = $Autoscale
         
         [[[configuration]]]
         gridengine.use_external_download = ${ifThenElse(BYOL, false, true)}
+        cyclecloud.enable_chef = false
         gridengine.demo_base_url = ""
 
         gridengine.make = ge 
@@ -80,6 +81,7 @@ Autoscale = $Autoscale
     AdditionalClusterInitSpecs = $SchedulerClusterInitSpecs
     
         [[[configuration]]]
+        cyclecloud.discoverable = true
         cyclecloud.mounts.nfs_sched.disabled = true
         cyclecloud.mounts.nfs_shared.disabled = ${NFSType != "External"}
 

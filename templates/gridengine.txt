@@ -22,6 +22,7 @@ Autoscale = $Autoscale
     TerminateNotificationTimeout = 10m
     
         [[[configuration]]]
+        cyclecloud.enable_chef = false
         
         # For fast spin-up after Deallocate, force an immediate re-converge on boot
         cyclecloud.converge_on_boot = true
@@ -75,6 +76,7 @@ Autoscale = $Autoscale
     AdditionalClusterInitSpecs = $SchedulerClusterInitSpecs
     
         [[[configuration]]]
+        cyclecloud.discoverable = true
         cyclecloud.mounts.nfs_sched.disabled = $UseBuiltinSched
         cyclecloud.mounts.nfs_shared.disabled = $UseBuiltinShared
 
