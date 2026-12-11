@@ -1,11 +1,11 @@
 #!/bin/bash
 source "${CYCLECLOUD_PROJECT_PATH}/default/files/utils.sh" || exit 1
 
-ROLE=server
+ROLE=$(jetpack config gridengine.role "") || fail
 
 case "$ROLE" in
-    server)
-        ROLE_SCRIPT="server-install.sh"
+    scheduler)
+        ROLE_SCRIPT="scheduler-install.sh"
         ;;
     *) fail "Unknown gridengine role '$ROLE'" ;;
 esac
