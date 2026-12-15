@@ -31,13 +31,6 @@ install_packages() {
             yum install -y epel-release || fail # Install EPEL for jemalloc
             yum install -y jemalloc || fail # jemalloc depends on EPEL
             ;;
-        debian|ubuntu)
-            DEBIAN_FRONTEND=noninteractive apt-get install -y binutils || fail
-            DEBIAN_FRONTEND=noninteractive apt-get install -y hwloc || fail
-            if [[ $PLATFORM_FAMILY == ubuntu ]]; then #JELENA this might not be needed because platform_family is normally debian for an ubuntu system (might be an error in the chef code)
-                DEBIAN_FRONTEND=noninteractive apt-get install -y libnuma-dev || fail
-            fi
-            ;;
         *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
     esac
 }
@@ -49,10 +42,7 @@ configure_namespace() {
     disabled=$(config cyclecloud.mounts.nfs_sched.disabled false) ||
         fail
     if [[ $mountpoint == /sched-main && ${disabled,,} != true ]]; then
-        cp "$ASSETS/sbin/sched_namespace.sh" /usr/local/bin/gridengine-sched-namespace || fail
-        chown root:root /usr/local/bin/gridengine-sched-namespace || fail
-        chmod 0755 /usr/local/bin/gridengine-sched-namespace || fail
-        /usr/local/bin/gridengine-sched-namespace "$CLUSTER_NAME" || fail
+        bash "$ASSETS/sbin/sched_namespace.sh" "$CLUSTER_NAME" || fail
     fi
 }
 
@@ -75,7 +65,7 @@ create_admin() {
 download_archive() {
     local archive=$1 remote_prefix
     #JELENA: this part is sus, we do not support the demo version anymore, which i think is what this external download is doing; might just want jetpack download
-    if [[ $GE_MAKE == ge && $GE_VERSION == *demo && ${EXTERNAL_DOWNLOAD,,} == true ]]; then
+    if [[ $GE_MAKE == ge && $GE_VERSION == *demo && $EXTERNAL_DOWNLOAD == "true" ]]; then
         [[ -n $REMOTE_PREFIX && $REMOTE_PREFIX != None ]] || fail "External download prefix is missing"
         remote_prefix=$(printf '%s' "$REMOTE_PREFIX" | base64 --decode) || fail
         curl --fail --location --output "$JETPACK_DOWNLOADS/$archive" "$remote_prefix$archive" ||
@@ -95,7 +85,7 @@ install_binaries() {
     if [[ ! -e $SGE_ROOT/inst_sge ]]; then
         tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-common.$extension" -C "$SGE_ROOT" || fail
     fi
-    if [[ ! -e $SGE_ROOT/bin/$binary_dir ]]; then
+    if [[ ( $GE_MAKE != ge && $GE_MAKE != sge ) || ! -e $SGE_ROOT/bin/$binary_dir ]]; then
         tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-$architecture.$extension" -C "$SGE_ROOT" || fail
     fi
 }
