@@ -74,6 +74,7 @@ Autoscale = $Autoscale
 
 
         [[[configuration]]]
+        gridengine.role = execute
         gridengine.autoscale = $Autoscale
         gridengine.colocated = true
 
@@ -94,6 +95,7 @@ Autoscale = $Autoscale
 
 
         [[[configuration]]]
+        gridengine.role = execute
         gridengine.autoscale = $Autoscale
 
         [[[cluster-init cyclecloud/gridengine:execute]]]

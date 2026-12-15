@@ -7,6 +7,9 @@ case "$ROLE" in
     scheduler)
         ROLE_SCRIPT="scheduler-install.sh"
         ;;
+    execute)
+        ROLE_SCRIPT="execute-install.sh"
+        ;;
     *) fail "Unknown gridengine role '$ROLE'" ;;
 esac
 
