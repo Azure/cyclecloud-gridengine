@@ -10,18 +10,45 @@ PROJECT_DIR=$CYCLECLOUD_PROJECT_PATH
 ASSETS="$PROJECT_DIR/default/files/gridengine"
 TEMPLATES="$PROJECT_DIR/default/templates/default"
 . "$PROJECT_DIR/default/files/constants.sh" || fail
+JETPACK_HOME=$(config cyclecloud.home "$JETPACK_HOME") || fail
+BOOTSTRAP=$(config cyclecloud.bootstrap "$JETPACK_HOME/system/bootstrap") || fail
+STATE_DIR=$(config cyclecloud.chefstate "$JETPACK_HOME/config/chefstate") || fail
+JETPACK_DOWNLOADS=$(config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 GE_MAKE=$(config gridengine.make "$GE_MAKE") || fail
 GE_VERSION=$(config gridengine.version "$GE_VERSION") || fail
 SGE_ROOT=$(config gridengine.root "$SGE_ROOT") || fail
+SGE_CELL=$(config gridengine.cell "$SGE_CELL") || fail
+QMASTER_PORT=$(config gridengine.sge_qmaster_port "$QMASTER_PORT") || fail
+EXECD_PORT=$(config gridengine.sge_execd_port "$EXECD_PORT") || fail
+GE_CLUSTER=$(config gridengine.sge_cluster_name "$GE_CLUSTER") || fail
+GID_RANGE=$(config gridengine.gid_range "$GID_RANGE") || fail
+SPOOLING_METHOD=$(config gridengine.spooling_method "$SPOOLING_METHOD") || fail
+ADMIN_GROUP=$(config gridengine.group.name "$ADMIN_GROUP") || fail
+ADMIN_GID=$(config gridengine.group.gid "$ADMIN_GID") || fail
+ADMIN_USER=$(config gridengine.user.name "$ADMIN_USER") || fail
+ADMIN_UID=$(config gridengine.user.uid "$ADMIN_UID") || fail
+ADMIN_USER_GID=$(config gridengine.user.gid "$ADMIN_GID") || fail
+ADMIN_HOME=$(config gridengine.user.home "$ADMIN_HOME") || fail
+ADMIN_SHELL=$(config gridengine.user.shell "$ADMIN_SHELL") || fail
+ADMIN_DESCRIPTION=$(config gridengine.user.description "$ADMIN_DESCRIPTION") || fail
+ADMIN_MAIL=$(config gridengine.admin_mail "$ADMIN_MAIL") || fail
+SHADOW_HOST=$(config gridengine.shadow_host "$SHADOW_HOST") || fail
+IGNORE_FQDN=$(config gridengine.ignore_fqdn "$IGNORE_FQDN") || fail
+SLOT_TYPE=$(config gridengine.slot_type "$SLOT_TYPE") || fail
+INSTALLER=$(config gridengine.installer "$INSTALLER") || fail
+PACKAGE_EXTENSION=$(config gridengine.package_extension "$PACKAGE_EXTENSION") || fail
+SERVICE_STATUS_ROUTING_KEY=$(config cyclecloud.service_status.routing_key "$SERVICE_STATUS_ROUTING_KEY") || fail
+IDLE_TIMEOUT=$(config gridengine.idle_timeout "$IDLE_TIMEOUT") || fail
 CLUSTER_NAME=$(config cyclecloud.cluster.name "") || fail
-QMASTER_SPOOL="$SGE_ROOT/$SGE_CELL/spool/qmaster"
-EXECD_SPOOL="$SGE_ROOT/$SGE_CELL/spool"
+QMASTER_SPOOL=$(config gridengine.qmaster_spool_dir "$SGE_ROOT/$SGE_CELL/spool/qmaster") || fail
+EXECD_SPOOL=$(config gridengine.execd_spool_dir "$SGE_ROOT/$SGE_CELL/spool") || fail
 EXTERNAL_DOWNLOAD=$(config gridengine.use_external_download "$EXTERNAL_DOWNLOAD") || fail
 REMOTE_PREFIX=$(config gridengine.remote_prefix "$REMOTE_PREFIX") || fail
 NODE_NAME=$(jetpack props get vm.fqdn "") || fail
 JETPACK_VERSION=$(jetpack --version) || fail
 PLATFORM_FAMILY=$(config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version "") || fail
+RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes "$RELEVANT_COMPLEXES") || fail
 
 install_packages() {
     case "$PLATFORM_FAMILY" in
@@ -196,6 +223,7 @@ clear_old_hosts() {
     local listing_error_file listing_error listing_status
     [[ ! -e "$STATE_DIR/gridengine.clear.hosts" ]] || return 0
     CURRENT_HOST=$(hostname -s) || fail
+    # Allow qconf -sel to report no execution hosts without failing because this is the case for a fresh cluster
     listing_error_file=$(mktemp) || fail
     if HOSTS=$(LC_ALL=C qconf -sel 2>"$listing_error_file"); then
         listing_status=0

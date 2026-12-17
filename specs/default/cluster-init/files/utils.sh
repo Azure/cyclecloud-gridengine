@@ -10,6 +10,17 @@ config() {
     jetpack config "$1" "$2"
 }
 
+config_list() {
+    jetpack config --json "${1%.*}" |
+        "${CYCLECLOUD_HOME}/system/embedded/bin/python" -c '
+import json, sys
+value = json.load(sys.stdin).get(sys.argv[1].rsplit(".", 1)[-1])
+if value is not None and value is not False and not isinstance(value, list):
+    raise TypeError(sys.argv[1] + " must be a list")
+print(sys.argv[2] if value is None or value is False else ",".join(value))
+' "$1" "$2"
+}
+
 apply_once() {
     local marker=$1
     shift
