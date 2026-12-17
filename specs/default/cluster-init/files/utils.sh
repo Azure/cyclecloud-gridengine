@@ -6,10 +6,6 @@ fail() {
     exit 2
 }
 
-config() {
-    jetpack config "$1" "$2"
-}
-
 config_list() {
     jetpack config --json "${1%.*}" |
         "${CYCLECLOUD_HOME}/system/embedded/bin/python" -c '
