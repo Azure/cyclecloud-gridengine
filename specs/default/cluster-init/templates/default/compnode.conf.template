@@ -6,19 +6,19 @@
 
 # SGE_ROOT Path, this is basic information
 #(mandatory for qmaster and execd installation)
-SGE_ROOT="__SGE_ROOT__"
+SGE_ROOT="{SGE_ROOT}"
 
 # SGE_QMASTER_PORT is used by qmaster for communication
 # Please enter the port in this way: 1300
 # Please do not this: 1300/tcp
 #(mandatory for qmaster installation)
-SGE_QMASTER_PORT="__QMASTER_PORT__"
+SGE_QMASTER_PORT="{QMASTER_PORT}"
 
 # SGE_EXECD_PORT is used by execd for communication
 # Please enter the port in this way: 1300
 # Please do not this: 1300/tcp
 #(mandatory for qmaster installation)
-SGE_EXECD_PORT="__EXECD_PORT__"
+SGE_EXECD_PORT="{EXECD_PORT}"
 
 # SGE_ENABLE_SMF
 # if set to false SMF will not control SGE services
@@ -30,7 +30,7 @@ SGE_ENABLE_SMF="false"
 
 # SGE_CLUSTER_NAME
 # Name of this cluster (used by SMF as an service instance name)
-SGE_CLUSTER_NAME="__GE_CLUSTER__"
+SGE_CLUSTER_NAME="{GE_CLUSTER}"
 
 # SGE_JMX_PORT is used by qmasters JMX MBean server
 # mandatory if install_qmaster -jmx -auto <cfgfile>
@@ -72,16 +72,16 @@ SGE_ADDITIONAL_JVM_ARGS="-Xmx256m"
 # CELL_NAME, will be a dir in SGE_ROOT, contains the common dir
 # Please enter only the name of the cell. No path, please
 #(mandatory for qmaster and execd installation)
-CELL_NAME="__SGE_CELL__"
+CELL_NAME="{SGE_CELL}"
 
 # ADMIN_USER, if you want to use a different admin user than the owner,
 # of SGE_ROOT, you have to enter the user name, here
 # Leaving this blank, the owner of the SGE_ROOT dir will be used as admin user
-ADMIN_USER="__ADMIN_USER__"
+ADMIN_USER="{ADMIN_USER}"
 
 # The dir, where qmaster spools this parts, which are not spooled by DB
 #(mandatory for qmaster installation)
-QMASTER_SPOOL_DIR="__QMASTER_SPOOL__"
+QMASTER_SPOOL_DIR="{QMASTER_SPOOL}"
 
 # The dir, where the execd spools (active jobs)
 # This entry is needed, even if your are going to use
@@ -89,7 +89,7 @@ QMASTER_SPOOL_DIR="__QMASTER_SPOOL__"
 # be spooled in the database. The execution daemon still needs a spool
 # directory
 #(mandatory for qmaster installation)
-EXECD_SPOOL_DIR="__EXECD_SPOOL__"
+EXECD_SPOOL_DIR="{EXECD_SPOOL}"
 
 # For monitoring and accounting of jobs, every job will get
 # unique GID. So you have to enter a free GID Range, which
@@ -97,12 +97,12 @@ EXECD_SPOOL_DIR="__EXECD_SPOOL__"
 # If you want to run 100 Jobs at the same time on one host you
 # have to enter a GID-Range like that: 16000-16100
 #(mandatory for qmaster installation)
-GID_RANGE="__GID_RANGE__"
+GID_RANGE="{GID_RANGE}"
 
 # If SGE is compiled with -spool-dynamic, you have to enter here, which
 # spooling method should be used. (classic or berkeleydb)
 #(mandatory for qmaster installation)
-SPOOLING_METHOD="__SPOOLING_METHOD__"
+SPOOLING_METHOD="{SPOOLING_METHOD}"
 
 # Name of the Server, where the Spooling DB is running on
 # if spooling methode is berkeleydb, it must be "none", when
@@ -116,7 +116,7 @@ SPOOLING_METHOD="__SPOOLING_METHOD__"
 # the spooling db. Please enter the full path. (eg. /tmp/data/spooldb)
 # Remember, this directory must be local on the qmaster host or on the
 # Berkeley DB Server host. No NFS mount, please
-DB_SPOOLING_DIR="__SGE_ROOT__/spooldb"
+DB_SPOOLING_DIR="{SGE_ROOT}/spooldb"
 
 # This parameter set the number of parallel installation processes.
 # The prevent a system overload, or exeeding the number of open file
@@ -141,7 +141,7 @@ PAR_EXECD_INST_COUNT="20"
 # by hand, after the installation. The autoinstallation works without
 # any entry
 # (mandatory for execution host installation)
-EXEC_HOST_LIST="__NODE_NAME__"
+EXEC_HOST_LIST="{NODE_NAME}"
 
 # The dir, where the execd spools (local configuration)
 # If you want configure your execution daemons to spool in
@@ -171,7 +171,7 @@ COPY_COMMAND="scp"
 DEFAULT_DOMAIN="none"
 
 # If a job stops, fails, finish, you can send a mail to this adress
-ADMIN_MAIL="__ADMIN_MAIL__"
+ADMIN_MAIL="{ADMIN_MAIL}"
 
 # If true, the rc scripts (sgemaster, sgeexecd, sgebdb) will be added,
 # to start automatically during boottime
@@ -193,7 +193,7 @@ SCHEDD_CONF="1"
 # to the qmaster spool directory
 # If you want to setup a shadow host, you must enter the servername
 # (mandatory for shadowhost installation)
-SHADOW_HOST="__SHADOW_HOST__"
+SHADOW_HOST="{SHADOW_HOST}"
 
 # Remove this execution hosts in automatic mode
 # (mandatory for unistallation of execution hosts)

@@ -141,22 +141,13 @@ install_binaries() {
     fi
 }
 
-template_value() {
-    local value=$1
-    value=${value//\\/\\\\}
-    value=${value//&/\\&}
-    printf '%s' "${value//|/\\|}"
-}
-
 configure_services() {
-    local service template destination filters=''
+    local service template destination
     INIT_SYSTEM=systemd
     EXECD_SERVICE=sgeexecd.service
     if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -le 6 ]]; then
         INIT_SYSTEM=sysv
         EXECD_SERVICE=sgeexecd
-        # The Chef SysV templates hardcode the cell and ports.
-        filters='s|SGE_ROOT="__SGE_ROOT__"|SGE_ROOT=__SGE_ROOT__|; s|SGE_CELL="__SGE_CELL__"|SGE_CELL=default|; s|__QMASTER_PORT__|537|g; s|__EXECD_PORT__|538|g'
     fi
     for service in sgeexecd sgemasterd; do
         template="$service.service.template"
@@ -165,14 +156,13 @@ configure_services() {
             template="$service.init.template"
             destination="/etc/init.d/$service"
         fi
-        sed -e "$filters" \
-            -e "s|__SGE_ROOT__|$(template_value "$SGE_ROOT")|g" \
-            -e "s|__SGE_CELL__|$(template_value "$SGE_CELL")|g" \
-            -e "s|__QMASTER_PORT__|$(template_value "$QMASTER_PORT")|g" \
-            -e "s|__EXECD_PORT__|$(template_value "$EXECD_PORT")|g" \
-            "$TEMPLATES/$template" > "$destination" || fail
-        chown root:root "$destination" || fail
-        chmod 0755 "$destination" || fail
+        # The Chef SysV templates hardcode the cell and ports.
+        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+            "$destination" root root "$TEMPLATES/$template" 755 \
+            "SGE_ROOT=$SGE_ROOT" "SGE_CELL=$SGE_CELL" \
+            "SGE_ROOT_ASSIGNMENT=SGE_ROOT=$SGE_ROOT" "SGE_CELL_ASSIGNMENT=SGE_CELL=default" \
+            "QMASTER_PORT=$(if [[ $INIT_SYSTEM == sysv ]]; then echo 537; else echo "$QMASTER_PORT"; fi)" \
+            "EXECD_PORT=$(if [[ $INIT_SYSTEM == sysv ]]; then echo 538; else echo "$EXECD_PORT"; fi)" || fail
     done
 }
 
@@ -186,22 +176,13 @@ install_preemption_files() {
 
 write_compnode_config() {
     mkdir -p "${COMPNODE_CONFIG%/*}" || fail
-    sed -e "s|__SGE_ROOT__|$(template_value "$SGE_ROOT")|g" \
-        -e "s|__QMASTER_PORT__|$(template_value "$QMASTER_PORT")|g" \
-        -e "s|__EXECD_PORT__|$(template_value "$EXECD_PORT")|g" \
-        -e "s|__GE_CLUSTER__|$(template_value "$GE_CLUSTER")|g" \
-        -e "s|__SGE_CELL__|$(template_value "$SGE_CELL")|g" \
-        -e "s|__ADMIN_USER__|$(template_value "$ADMIN_USER")|g" \
-        -e "s|__QMASTER_SPOOL__|$(template_value "$QMASTER_SPOOL")|g" \
-        -e "s|__EXECD_SPOOL__|$(template_value "$EXECD_SPOOL")|g" \
-        -e "s|__GID_RANGE__|$(template_value "$GID_RANGE")|g" \
-        -e "s|__SPOOLING_METHOD__|$(template_value "$SPOOLING_METHOD")|g" \
-        -e "s|__NODE_NAME__|$(template_value "$EXECUTE_HOSTNAME")|g" \
-        -e "s|__ADMIN_MAIL__|$(template_value "$ADMIN_MAIL")|g" \
-        -e "s|__SHADOW_HOST__|$(template_value "$SHADOW_HOST")|g" \
-        "$TEMPLATES/compnode.conf.template" > "$COMPNODE_CONFIG" || fail
-    chown root:root "$COMPNODE_CONFIG" || fail
-    chmod 0644 "$COMPNODE_CONFIG" || fail
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$COMPNODE_CONFIG" root root "$TEMPLATES/compnode.conf.template" 644 \
+        "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
+        "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
+        "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
+        "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
+        "NODE_NAME=$EXECUTE_HOSTNAME" "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" || fail
 }
 
 authorize_hostname() {

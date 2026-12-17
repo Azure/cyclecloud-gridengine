@@ -8,9 +8,4 @@ allocation_rule    $round_robin
 control_slaves     TRUE
 job_is_first_task  FALSE
 urgency_slots      min
-accounting_summary TRUE
-qsort_args         NONE
-daemon_forks_slaves    FALSE
-master_forks_slaves    FALSE
-per_pe_task_prolog     NONE
-per_pe_task_epilog     NONE
+accounting_summary TRUE{QSORT_ARGS}{FORK_SLAVES_SETTINGS}{PER_PE_TASK_SETTINGS}

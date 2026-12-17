@@ -94,26 +94,17 @@ install_binaries() {
 }
 
 install_qmaster() {
-    local filters=''
-    if [[ $GE_VERSION == 8* ]]; then filters+='; /^SGE_ENABLE_ST=/d'; fi
-    if [[ $GE_VERSION == 8.1* ]]; then filters+='; /^DB_SPOOLING_SERVER=/d'; fi
-    sed -e "$filters" \
-        -e "s|__SGE_ROOT__|${SGE_ROOT}|g" \
-        -e "s|__QMASTER_PORT__|${QMASTER_PORT}|g" \
-        -e "s|__EXECD_PORT__|${EXECD_PORT}|g" \
-        -e "s|__GE_CLUSTER__|${GE_CLUSTER}|g" \
-        -e "s|__SGE_CELL__|${SGE_CELL}|g" \
-        -e "s|__ADMIN_USER__|${ADMIN_USER}|g" \
-        -e "s|__QMASTER_SPOOL__|${QMASTER_SPOOL}|g" \
-        -e "s|__EXECD_SPOOL__|${EXECD_SPOOL}|g" \
-        -e "s|__GID_RANGE__|${GID_RANGE}|g" \
-        -e "s|__SPOOLING_METHOD__|${SPOOLING_METHOD}|g" \
-        -e "s|__NODE_NAME__|${NODE_NAME}|g" \
-        -e "s|__IGNORE_FQDN__|${IGNORE_FQDN}|g" \
-        -e "s|__ADMIN_MAIL__|${ADMIN_MAIL}|g" \
-        -e "s|__SHADOW_HOST__|${SHADOW_HOST}|g" \
-        "$TEMPLATES/headnode.conf.template" > "$SGE_ROOT/conf/$NODE_NAME.conf" || fail
-    chmod 0644 "$SGE_ROOT/conf/$NODE_NAME.conf" || fail
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/$NODE_NAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \
+        "$TEMPLATES/headnode.conf.template" 644 \
+        "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
+        "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
+        "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
+        "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
+        "NODE_NAME=$NODE_NAME" "IGNORE_FQDN=$IGNORE_FQDN" \
+        "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" \
+        "SGE_ENABLE_ST_LINE=$(if [[ $GE_VERSION != 8* ]]; then echo 'SGE_ENABLE_ST="true"'; fi)" \
+        "DB_SPOOLING_SERVER_LINE=$(if [[ $GE_VERSION != 8.1* ]]; then echo 'DB_SPOOLING_SERVER="none"'; fi)" || fail
     if [[ ! -e "$SGE_ROOT/$SGE_CELL" ]]; then
         (
             cd "$SGE_ROOT" || fail
@@ -150,13 +141,12 @@ configure_services() {
             sge_service_name="$sge_service"
             sge_service_initfile="/etc/init.d/$sge_service"
         fi
-        sed -e "s|__SGE_ROOT__|${SGE_ROOT}|g" \
-            -e "s|__SGE_CELL__|${SGE_CELL}|g" \
-            -e "s|__QMASTER_PORT__|${QMASTER_PORT}|g" \
-            -e "s|__EXECD_PORT__|${EXECD_PORT}|g" \
-            "$TEMPLATES/$sge_service_template" > "$sge_service_initfile" || fail
-        chown root:root "$sge_service_initfile" || fail
-        chmod 0755 "$sge_service_initfile" || fail
+        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+            "$sge_service_initfile" root root "$TEMPLATES/$sge_service_template" 755 \
+            "SGE_ROOT=$SGE_ROOT" "SGE_CELL=$SGE_CELL" \
+            "SGE_ROOT_ASSIGNMENT=SGE_ROOT=\"$SGE_ROOT\"" \
+            "SGE_CELL_ASSIGNMENT=SGE_CELL=\"$SGE_CELL\"" \
+            "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" || fail
         sge_service_names+=("$sge_service_name")
     done
 
@@ -272,37 +262,40 @@ EOF
 }
 
 write_scheduler_configs() {
-    local filters=''
     case "$PLATFORM_FAMILY" in
         rhel) MAIL_ROOT=/bin ;;
         debian) MAIL_ROOT=/usr/bin ;;
         *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
     esac
-    sed -e "s|__EXECD_SPOOL__|${EXECD_SPOOL}|g" \
-        -e "s|__MAIL_ROOT__|${MAIL_ROOT}|g" \
-        -e "s|__GID_RANGE__|${GID_RANGE}|g" \
-        "$TEMPLATES/global.template" > "$SGE_ROOT/conf/global" || fail
-    chown root:root "$SGE_ROOT/conf/global" || fail
-    chmod 0755 "$SGE_ROOT/conf/global" || fail
-    if [[ $GE_MAKE != ge ]]; then
-        filters+='; /^backfilling[[:space:]]/d; /^fair_urgency_list[[:space:]]/d'
-    fi
-    if [[ $GE_MAKE != ge ]] || ! version_at_least "$GE_VERSION" 8.3.0; then
-        filters+='; /^prioritize_preemptees[[:space:]]/,/^preemption_priority_adjustments[[:space:]]/d'
-    fi
-    if [[ $GE_MAKE != sge ]] && ! version_at_least 8.6.0 "$GE_VERSION"; then
-        filters+='; /^load_formula[[:space:]]/d; /^queue_sort_method[[:space:]]/d'
-    fi
-    if [[ $GE_MAKE != ge ]] || ! version_at_least "$GE_VERSION" 8.6.0; then
-        filters+='; /^host_sort_formula[[:space:]]/,/^weight_queue_seqno[[:space:]]/d'
-    fi
-    sed -e "$filters" "$TEMPLATES/sched.template" > "$SGE_ROOT/conf/sched" || fail
-    chown root:root "$SGE_ROOT/conf/sched" || fail
-    chmod 0755 "$SGE_ROOT/conf/sched" || fail
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/global" root root "$TEMPLATES/global.template" 755 \
+        "EXECD_SPOOL=$EXECD_SPOOL" "MAIL_ROOT=$MAIL_ROOT" "GID_RANGE=$GID_RANGE" || fail
+    # Optional blocks start with a newline so omitted settings leave no blank lines.
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/sched" root root "$TEMPLATES/sched.template" 755 \
+        "BACKFILLING_SETTINGS=$(if [[ $GE_MAKE == ge ]]; then echo '
+backfilling                       OFF
+fair_urgency_list                 NONE'; fi)" \
+        "PREEMPTION_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.3.0; then echo '
+prioritize_preemptees             FALSE
+preemptees_keep_resources         FALSE
+max_preemptees                    0
+preemption_distance               00:15:00
+preemption_priority_adjustments   NONE'; fi)" \
+        "LOAD_SORT_SETTINGS=$(if [[ $GE_MAKE == sge ]] || version_at_least 8.6.0 "$GE_VERSION"; then echo '
+load_formula                      np_load_avg
+queue_sort_method                 load'; fi)" \
+        "HOST_SORT_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.6.0; then echo '
+host_sort_formula                 np_load_avg
+weight_host_affinity              0.000000
+weight_host_sort                  1.000000
+weight_queue_affinity             0.000000
+weight_queue_host_sort            1.000000
+weight_queue_seqno                0.000000'; fi)" || fail
 }
 
 configure_scheduler() {
-    local name current install_file filters=''
+    local name current install_file
     
     clear_old_hosts
 
@@ -331,21 +324,16 @@ configure_scheduler() {
         fi
     fi
 
-    if [[ $GE_MAKE != ge ]] || ! version_at_least "$GE_VERSION" 8.3.0; then
-        filters+='; /^license_constraints[[:space:]]/,/^license_oversubscription[[:space:]]/d'
-    fi
-    sed -e "$filters" \
-        -e "s|__NODE_NAME__|${NODE_NAME}|g" \
-        -e "s|__SLOT_TYPE__|${SLOT_TYPE}|g" \
-        "$TEMPLATES/exec.template" > "$SGE_ROOT/conf/exec" || fail
-    chown root:root "$SGE_ROOT/conf/exec" || fail
-    chmod 0755 "$SGE_ROOT/conf/exec" || fail 
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/exec" root root "$TEMPLATES/exec.template" 755 \
+        "NODE_NAME=$NODE_NAME" "SLOT_TYPE=$SLOT_TYPE" \
+        "LICENSE_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.3.0; then echo '
+license_constraints         NONE
+license_oversubscription    NONE'; fi)" || fail
 
-    sed -e "s|__SGE_ROOT__|${SGE_ROOT}|g" \
-        -e "s|__NODE_NAME__|${NODE_NAME}|g" \
-        "$TEMPLATES/gridengine.q.template" > "$SGE_ROOT/conf/gridengine.q" || fail
-    chown root:root "$SGE_ROOT/conf/gridengine.q" || fail
-    chmod 0755 "$SGE_ROOT/conf/gridengine.q" || fail
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/gridengine.q" root root "$TEMPLATES/gridengine.q.template" 755 \
+        "SGE_ROOT=$SGE_ROOT" "NODE_NAME=$NODE_NAME" || fail
 
     mkdir -p "$SGE_ROOT/hooks" || fail 
     cp -r "$ASSETS/hooks/." "$SGE_ROOT/hooks/" || fail
@@ -367,20 +355,18 @@ EOF
     chown root:root "$SGE_ROOT/conf/pecfg" || fail
     chmod 0755 "$SGE_ROOT/conf/pecfg" || fail
 
-    filters=''
-    if [[ $GE_VERSION != 8.1* ]]; then filters+='; /^qsort_args[[:space:]]/d'; fi
-    if [[ $GE_MAKE != ge ]]; then
-        filters+='; /^daemon_forks_slaves[[:space:]]/d; /^master_forks_slaves[[:space:]]/d'
-    fi
-    if [[ $GE_MAKE != ge ]] || ! version_at_least "$GE_VERSION" 8.6.0; then
-        filters+='; /^per_pe_task_prolog[[:space:]]/d; /^per_pe_task_epilog[[:space:]]/d'
-    fi
     for name in make mpi mpislots smpslots; do
-        sed -e "$filters" \
-            -e "s|__SGE_ROOT__|${SGE_ROOT}|g" \
-            "$TEMPLATES/$name.template" > "$SGE_ROOT/conf/$name" || fail
-        chown root:root "$SGE_ROOT/conf/$name" || fail
-        chmod 0755 "$SGE_ROOT/conf/$name" || fail
+        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+            "$SGE_ROOT/conf/$name" root root "$TEMPLATES/$name.template" 755 \
+            "SGE_ROOT=$SGE_ROOT" \
+            "QSORT_ARGS=$(if [[ $GE_VERSION == 8.1* ]]; then echo '
+qsort_args         NONE'; fi)" \
+            "FORK_SLAVES_SETTINGS=$(if [[ $GE_MAKE == ge ]]; then echo '
+daemon_forks_slaves    FALSE
+master_forks_slaves    FALSE'; fi)" \
+            "PER_PE_TASK_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.6.0; then echo '
+per_pe_task_prolog     NONE
+per_pe_task_epilog     NONE'; fi)" || fail
         current=$(qconf -spl) || fail
         if ! grep -q "$name" <<< "$current"; then
             qconf -Ap "$SGE_ROOT/conf/$name" || fail

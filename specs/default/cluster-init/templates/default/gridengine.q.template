@@ -1,6 +1,6 @@
-slots                 0,[__NODE_NAME__=0]
-suspend_method        __SGE_ROOT__/SGESuspend.sh $job_pid $job_id $job_owner
-terminate_method      __SGE_ROOT__/SGETerm.sh $job_pid $job_id $job_owner 90
+slots                 0,[{NODE_NAME}=0]
+suspend_method        {SGE_ROOT}/SGESuspend.sh $job_pid $job_id $job_owner
+terminate_method      {SGE_ROOT}/SGETerm.sh $job_pid $job_id $job_owner 90
 shell                 /bin/sh
 shell_start_mode      unix_behavior
 rerun TRUE

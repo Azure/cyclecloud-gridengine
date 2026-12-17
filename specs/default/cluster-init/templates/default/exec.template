@@ -1,11 +1,9 @@
-hostname                    __NODE_NAME__
+hostname                    {NODE_NAME}
 load_scaling                NONE
-complex_values              onsched=1,exclusive=true,slot_type=__SLOT_TYPE__,placement_group=default
+complex_values              onsched=1,exclusive=true,slot_type={SLOT_TYPE},placement_group=default
 user_lists                  NONE
 xuser_lists                 NONE
 projects                    NONE
 xprojects                   NONE
 usage_scaling               NONE
-report_variables            NONE
-license_constraints         NONE
-license_oversubscription    NONE
+report_variables            NONE{LICENSE_SETTINGS}

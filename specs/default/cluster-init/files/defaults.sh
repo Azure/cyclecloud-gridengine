@@ -1,5 +1,7 @@
 #!/bin/bash
 
+JETPACK_PYTHON="${CYCLECLOUD_HOME}/system/embedded/bin/python"
+
 GE_MAKE=$(jetpack config gridengine.make sge) || fail
 GE_VERSION=$(jetpack config gridengine.version 2011.11) || fail
 SGE_ROOT=$(jetpack config gridengine.root /sched/sge/sge-2011.11) || fail
