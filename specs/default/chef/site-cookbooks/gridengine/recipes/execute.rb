@@ -3,7 +3,6 @@
 # Recipe:: execute
 #
 include_recipe "gridengine::_updatehostname"
-include_recipe "gridengine::sched_namespace"
 include_recipe "gridengine::sgefs" if node[:gridengine][:managed_fs]
 include_recipe "gridengine::submitter"
 
@@ -123,6 +122,7 @@ template "#{Chef::Config['file_cache_path']}/compnode.conf" do
   }
 end
 
+# JELENA: do not need this block because this would serialize chef atrributes so other commands like jetpack config can have access to them. Since we dont have chef attributes anymore there is no need for this
 # force node.json to be rewritten, then trigger a jetpack log message to update the hostname
 execute "trigger dump node.json" do
   command "test 0"
@@ -148,7 +148,7 @@ ruby_block "gridengine exec #{node[:cyclecloud][:instance][:hostname]} authorize
   end
   retries 2
   retry_delay 30
-  notifies :run, "bash[install_gridengine_execd]", :delayed
+  notifies :run, "bash[install_gridengine_execd]", :delayed # this runs install_gridengine_execd after this finishes
 end
 
 # this starts the sge_execd process as well - also requires host to be authorized 
