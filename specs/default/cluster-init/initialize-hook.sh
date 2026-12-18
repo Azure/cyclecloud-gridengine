@@ -1,1 +1,0 @@
-echo "HELLOO initialize-hook.sh is printing"
