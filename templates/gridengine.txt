@@ -16,7 +16,7 @@ Autoscale = $Autoscale
     Region = $Region
     KeyPairLocation = ~/.ssh/cyclecloud.pem
     Azure.Identities = $ManagedIdentity
-
+    
         [[[configuration]]]
         cyclecloud.enable_chef = false
         
