@@ -16,7 +16,7 @@ Autoscale = $Autoscale
     Region = $Region
     KeyPairLocation = ~/.ssh/cyclecloud.pem
     Azure.Identities = $ManagedIdentity
-
+    
         [[[configuration]]]
         cyclecloud.enable_chef = false
         
@@ -264,8 +264,8 @@ Order = 15
         [[[parameter About sched]]]
         HideLabel = true
         Config.Plugin = pico.widget.HtmlTemplateWidget
-        Config.Template = ''' <p>The directory <code>/sched</code> is a network attached mount and exists in all nodes of the cluster.
-            GridEngine Root directory resides in this share. It's managed by the scheduler node.
+        Config.Template = ''' <p>The directory <code>/sched</code> is a network attached mount and exists in all nodes of the cluster. 
+            GridEngine Root directory resides in this share. It's managed by the scheduler node. 
             To disable the mount of the GridEngine directory, and to supply your own for a <strong>hybrid scenario</strong>, select the checkbox below '''
         Order = 6
 
@@ -292,7 +292,7 @@ Order = 15
         DefaultValue = Builtin
 
         [[[parameter NFSAddress]]]
-        Label = NFS IP Address
+        Label = NFS IP Address 
         Description = The IP address or hostname of the NFS server. Also accepts a list comma-separated addresses, for example, to mount a frontend load-balanced Azure HPC Cache.
         Config.ParameterType = String
         Conditions.Hidden := NFSType != "External"
