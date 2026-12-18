@@ -1,0 +1,11 @@
+[Unit]
+Description=Univa Grid Engine Qmaster
+After=network.target remote-fs.target
+
+[Service]
+Type=forking
+ExecStart=/bin/sh {SGE_ROOT}/{SGE_CELL}/common/sgemaster start
+ExecStop=/bin/sh {SGE_ROOT}/{SGE_CELL}/common/sgemaster stop
+
+[Install]
+WantedBy=multi-user.target

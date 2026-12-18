@@ -100,11 +100,11 @@ if [ $? != 0 ]; then
 fi
 
 
-$PYTHON_EXE -m virtualenv $VENV
-source $VENV/bin/activate
+$PYTHON_EXE -m virtualenv "$VENV" || exit 1
+source "$VENV/bin/activate" || exit 1
 # not sure why but pip gets confused installing frozendict locally
 # if you don't install it first. It has no dependencies so this is safe.
-pip install --force-reinstall packages/* 
+pip install --force-reinstall packages/* || exit 1
 
 cat > $VENV/bin/azge <<EOF
 #!$VENV/bin/python
@@ -113,19 +113,19 @@ warnings.filterwarnings("ignore", message="Please use driver.new_singleton_lock"
 from gridengine.cli import main
 main()
 EOF
-chmod +x $VENV/bin/azge
+chmod +x "$VENV/bin/azge" || exit 1
 
 azge -h 2>&1 > /dev/null || exit 1
 
-ln -sf $VENV/bin/azge /usr/local/bin/
+ln -sf "$VENV/bin/azge" /usr/local/bin/ || exit 1
 if [ ! -e /root/bin ]; then
-  mkdir /root/bin
+  mkdir /root/bin || exit 1
 fi
-ln -sf $VENV/bin/azge /root/bin/
+ln -sf "$VENV/bin/azge" /root/bin/ || exit 1
 
 echo 'azge' installed. A symbolic link was made to /usr/local/bin/azge and /root/bin
 
-cp logging.conf $INSTALLDIR/
+cp logging.conf "$INSTALLDIR/" || exit 1
 
 crontab -l > /tmp/current_crontab
 grep -q 'Created by cyclecloud-gridengine install.sh' /tmp/current_crontab
