@@ -16,7 +16,7 @@ Autoscale = $Autoscale
     Region = $Region
     KeyPairLocation = ~/.ssh/cyclecloud.pem
     Azure.Identities = $ManagedIdentity
-    
+
         [[[configuration]]]
         cyclecloud.enable_chef = false
         
@@ -292,7 +292,7 @@ Order = 15
         DefaultValue = Builtin
 
         [[[parameter NFSAddress]]]
-        Label = NFS IP Address 
+        Label = NFS IP Address
         Description = The IP address or hostname of the NFS server. Also accepts a list comma-separated addresses, for example, to mount a frontend load-balanced Azure HPC Cache.
         Config.ParameterType = String
         Conditions.Hidden := NFSType != "External"
@@ -334,7 +334,7 @@ Order = 15
         Widget.Label = Add NFS mount
 
         [[[parameter AdditonalNFSAddress]]]
-        Label = NFS IP Address
+        Label = NFS IP Address 
         Description = The IP address or hostname of the NFS server. Also accepts a list comma-separated addresses, for example, to mount a frontend load-balanced Azure HPC Cache.
         Config.ParameterType = String
         Conditions.Excluded := AdditionalNAS isnt true
