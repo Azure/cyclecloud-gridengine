@@ -22,6 +22,7 @@ Autoscale = $Autoscale
     TerminateNotificationTimeout = 10m
     
         [[[configuration]]]
+        gridengine.use_builtin_sched = $UseBuiltinSched
         
         # For fast spin-up after Deallocate, force an immediate re-converge on boot
         cyclecloud.converge_on_boot = true
@@ -55,9 +56,9 @@ Autoscale = $Autoscale
 
         [[[configuration cyclecloud.mounts.nfs_sched]]]
         type = $NFSSchedType
-        mountpoint = ${ifThenElse(UseBuiltinSched, "/sched", "/sched-main")}
+        mountpoint = /sched
         export_path = ${ifThenElse(NFSSchedType == "lustre", strcat("tcp:/lustrefs", NFSSchedExportPath), NFSSchedExportPath)}
-        address = ${ifThenElse(UseBuiltinSched, undefined, NFSSchedAddress)}
+        address = $NFSSchedAddress
         options = $NFSSchedMountOptions
 
         [[[configuration cyclecloud.mounts.additional_nfs]]]

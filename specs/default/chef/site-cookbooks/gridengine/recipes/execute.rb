@@ -3,7 +3,7 @@
 # Recipe:: execute
 #
 include_recipe "gridengine::_updatehostname"
-include_recipe "gridengine::sched_namespace"
+include_recipe "gridengine::sge_root"
 include_recipe "gridengine::sgefs" if node[:gridengine][:managed_fs]
 include_recipe "gridengine::submitter"
 

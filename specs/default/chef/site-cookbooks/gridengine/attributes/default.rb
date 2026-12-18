@@ -1,6 +1,8 @@
 default[:gridengine][:make] = "sge"
 default[:gridengine][:version] = "2011.11"
+default[:gridengine][:use_builtin_sched] = true
 default[:gridengine][:root] = "/sched/sge/sge-2011.11"
+
 default[:gridengine][:cell] = "default"
 default[:gridengine][:package_extension] = "tar.gz"
 default[:gridengine][:installer] = "cyclecloud-gridengine-pkg-2.1.2.tar.gz"

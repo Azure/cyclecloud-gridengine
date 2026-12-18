@@ -19,10 +19,10 @@ prolog                NONE
 epilog                NONE
 shell_start_mode      unix_behavior
 starter_method        NONE
-suspend_method        /sched/sge/sge-2011.11/SGESuspend.sh $job_pid $job_id \
+suspend_method        <%= node[:gridengine][:root] %>/SGESuspend.sh $job_pid $job_id \
                       $job_owner
 resume_method         NONE
-terminate_method      /sched/sge/sge-2011.11/SGETerm.sh $job_pid $job_id \
+terminate_method      <%= node[:gridengine][:root] %>/SGETerm.sh $job_pid $job_id \
                       $job_owner 90
 notify                00:00:60
 owner_list            NONE

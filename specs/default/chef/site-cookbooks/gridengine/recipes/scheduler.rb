@@ -5,7 +5,7 @@
 # The SGE Scheduler is a Scheduler and a Submitter
 #
 
-include_recipe "gridengine::sched_namespace"
+include_recipe "gridengine::sge_root"
 
 chefstate = node[:cyclecloud][:chefstate]
 
