@@ -1,4 +1,5 @@
 #!/bin/bash
+# The SGE Scheduler is a Scheduler and a Submitter
 set -eo pipefail
 
 # Match the Chef process default for directories and files without explicit modes.
@@ -102,7 +103,9 @@ configure_services() {
     local sge_service sge_service_template sge_service_name sge_service_initfile
     local sge_execd_service sge_qmasterd_service
     local -a sge_services=(sgeexecd sgemasterd) sge_service_names=()
+    # default case systemd
     INIT_SYSTEM=systemd
+    # edge case sysvinit
     if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -le 6 ]]; then INIT_SYSTEM=sysv; fi
     for sge_service in "${sge_services[@]}"; do
         sge_service_template="$sge_service.service.template"
@@ -156,6 +159,7 @@ wait_for_qmaster() {
     fail "Qmaster did not become ready"
 }
 
+# Remove any hosts from previous runs
 clear_old_hosts() {
     local CURRENT_HOST HOSTS HOST HOSTGROUPS HOSTGROUP
     local listing_error_file listing_error listing_status
@@ -197,6 +201,7 @@ clear_old_hosts() {
 configure_complexes() {
     local name
     if [[ $GE_MAKE == ge ]]; then
+        # UGE can change complexes between releases
         if version_at_least "$GE_VERSION" 8.5; then
             for name in slot_type onsched placement_group exclusive nodearray; do
                 if [[ -d "$SGE_ROOT/conf" ]]; then
@@ -226,6 +231,7 @@ EOF
             qconf -sc | grep nodearray > /dev/null || fail
         fi
     elif [[ $GE_MAKE == sge ]]; then
+        # OGS doesn't have qconf -Ace options
         cp "$ASSETS/conf/complexes" "$SGE_ROOT/conf/complexes" || fail
         chown root:root "$SGE_ROOT/conf/complexes" || fail
         chmod 0755 "$SGE_ROOT/conf/complexes" || fail
@@ -236,7 +242,6 @@ EOF
 write_scheduler_configs() {
     case "$PLATFORM_FAMILY" in
         rhel) MAIL_ROOT=/bin ;;
-        debian) MAIL_ROOT=/usr/bin ;;
         *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
     esac
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \

@@ -116,8 +116,10 @@ install_packages() {
 
 configure_services() {
     local service template destination
+    # default case systemd
     INIT_SYSTEM=systemd
     EXECD_SERVICE=sgeexecd.service
+    # edge case sysvinit
     if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -le 6 ]]; then
         INIT_SYSTEM=sysv
         EXECD_SERVICE=sgeexecd
@@ -147,6 +149,7 @@ install_preemption_files() {
     chmod 0755 /etc/acpi/preempted.sh || fail
 }
 
+# Store node conf file to local disk to avoid requiring shared filesystem
 write_compnode_config() {
     mkdir -p "${COMPNODE_CONFIG%/*}" || fail
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
@@ -158,10 +161,12 @@ write_compnode_config() {
         "NODE_NAME=$EXECUTE_HOSTNAME" "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" || fail
 }
 
+# Prevent execd installation from running until the hostname is authorized.
 authorize_hostname() {
     local attempt status
     execute_hostname=$(jetpack props get vm.hostname) || fail
     for attempt in 1 2 3; do
+        # use . here as /bin/sh may not have source defined.
         if /bin/sh -c '. /etc/profile.d/sgesettings.sh 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log &&
             qconf -se "$1" 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log' sh "$execute_hostname"; then
             return 0
@@ -173,10 +178,10 @@ authorize_hostname() {
     fail "gridengine node $execute_hostname not authorized yet. Exit code $status"
 }
 
+# This starts the sge_execd process as well - also requires host to be authorized.
 install_execd() {
     [[ ! -e /etc/gridengineexecd.installed ]] || return 0
     (
-        # Match the Chef bash resource, including its installer-failure diagnostics.
         set +e
         set +o pipefail
         set -x
