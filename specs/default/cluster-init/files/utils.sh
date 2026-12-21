@@ -6,6 +6,29 @@ fail() {
     exit 2
 }
 
+# this function replicates the old _install.rb logic for installing Grid Engine binaries
+install_binaries() {
+    local extension=$PACKAGE_EXTENSION architecture=bin-lx-amd64 binary_dir=lx-amd64
+    local archive remote_prefix
+    if [[ $GE_MAKE == sge ]]; then extension=tgz; architecture=64; binary_dir=linux-x64; fi
+    for archive in "$GE_MAKE-$GE_VERSION-$architecture.$extension" "$GE_MAKE-$GE_VERSION-common.$extension"; do
+        if [[ $GE_MAKE == ge* && $GE_VERSION == *demo && $EXTERNAL_DOWNLOAD == "true" ]]; then
+            #JELENA: look into if we still want to support the demo version; this might not work rn; might want to just do the jetpack download
+            mkdir -p "$JETPACK_DOWNLOADS" || fail
+            remote_prefix=$(printf '%s' "$REMOTE_PREFIX" | base64 --decode) || fail
+            curl --fail --location --output "$JETPACK_DOWNLOADS/$archive" "$remote_prefix$archive" || fail
+        else
+            jetpack download "$archive" "$JETPACK_DOWNLOADS/" --project gridengine || fail
+        fi
+    done
+    if [[ ! -e $SGE_ROOT/inst_sge ]]; then
+        tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-common.$extension" -C "$SGE_ROOT" || fail
+    fi
+    if [[ ( $GE_MAKE != ge && $GE_MAKE != sge ) || ! -e $SGE_ROOT/bin/$binary_dir ]]; then
+        tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-$architecture.$extension" -C "$SGE_ROOT" || fail
+    fi
+}
+
 config_list() {
     jetpack config --json "${1%.*}" |
         "${CYCLECLOUD_HOME}/system/embedded/bin/python" -c '

@@ -114,33 +114,6 @@ install_packages() {
     esac
 }
 
-download_archive() {
-    local archive=$1 remote_prefix
-    if [[ $GE_MAKE == ge* && $GE_VERSION == *demo && $EXTERNAL_DOWNLOAD == "true" ]]; then
-        mkdir -p "$JETPACK_DOWNLOADS" || fail
-        remote_prefix=$(printf '%s' "$REMOTE_PREFIX" | base64 --decode) || fail
-        curl --fail --location --output "$JETPACK_DOWNLOADS/$archive" "$remote_prefix$archive" || fail
-    else
-        jetpack download "$archive" "$JETPACK_DOWNLOADS/" --project gridengine || fail
-    fi
-}
-
-install_binaries() {
-    local extension=$PACKAGE_EXTENSION architecture=bin-lx-amd64 binary_dir=lx-amd64
-    if [[ $GE_MAKE == sge ]]; then extension=tgz; architecture=64; binary_dir=linux-x64; fi
-    mkdir -p "$SGE_ROOT" || fail
-    chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
-    chmod 0755 "$SGE_ROOT" || fail
-    download_archive "$GE_MAKE-$GE_VERSION-$architecture.$extension"
-    download_archive "$GE_MAKE-$GE_VERSION-common.$extension"
-    if [[ ! -e $SGE_ROOT/inst_sge ]]; then
-        tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-common.$extension" -C "$SGE_ROOT" || fail
-    fi
-    if [[ ( $GE_MAKE != ge && $GE_MAKE != sge ) || ! -e $SGE_ROOT/bin/$binary_dir ]]; then
-        tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-$architecture.$extension" -C "$SGE_ROOT" || fail
-    fi
-}
-
 configure_services() {
     local service template destination
     INIT_SYSTEM=systemd
@@ -249,7 +222,12 @@ if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able 
 create_admin
 link_settings  
 install_packages # removed ubuntu logic bc we dont support that anymore 
-if [[ $SHARED_BIN != "true" ]]; then install_binaries; fi 
+if [[ $SHARED_BIN != "true" ]]; then
+    mkdir -p "$SGE_ROOT" || fail
+    chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
+    chmod 0755 "$SGE_ROOT" || fail
+    install_binaries
+fi
 configure_services 
 install_preemption_files
 write_compnode_config 

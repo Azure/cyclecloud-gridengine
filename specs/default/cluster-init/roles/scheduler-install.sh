@@ -65,34 +65,6 @@ create_admin() {
     }
 }
 
-download_archive() {
-    local archive=$1 remote_prefix
-    #JELENA: this part is sus, we do not support the demo version anymore, which i think is what this external download is doing; might just want jetpack download
-    if [[ $GE_MAKE == ge && $GE_VERSION == *demo && $EXTERNAL_DOWNLOAD == "true" ]]; then
-        [[ -n $REMOTE_PREFIX && $REMOTE_PREFIX != None ]] || fail "External download prefix is missing"
-        remote_prefix=$(printf '%s' "$REMOTE_PREFIX" | base64 --decode) || fail
-        curl --fail --location --output "$JETPACK_DOWNLOADS/$archive" "$remote_prefix$archive" ||
-            fail
-    else
-        jetpack download "$archive" "$JETPACK_DOWNLOADS/" --project gridengine || fail
-    fi
-}
-
-# this function replicates the old _install.rb logic for installing Grid Engine binaries
-install_binaries() {
-    local extension=$PACKAGE_EXTENSION architecture=bin-lx-amd64 binary_dir=lx-amd64
-    if [[ $GE_MAKE == sge ]]; then extension=tgz; architecture=64; binary_dir=linux-x64; fi
-    mkdir -p "$JETPACK_DOWNLOADS" || fail
-    download_archive "$GE_MAKE-$GE_VERSION-$architecture.$extension"
-    download_archive "$GE_MAKE-$GE_VERSION-common.$extension"
-    if [[ ! -e $SGE_ROOT/inst_sge ]]; then
-        tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-common.$extension" -C "$SGE_ROOT" || fail
-    fi
-    if [[ ( $GE_MAKE != ge && $GE_MAKE != sge ) || ! -e $SGE_ROOT/bin/$binary_dir ]]; then
-        tar -xf "$JETPACK_DOWNLOADS/$GE_MAKE-$GE_VERSION-$architecture.$extension" -C "$SGE_ROOT" || fail
-    fi
-}
-
 install_qmaster() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/$NODE_NAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \
@@ -461,6 +433,7 @@ mkdir -p "$SGE_ROOT" || fail
 chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
 chmod 0755 "$SGE_ROOT" || fail
 
+mkdir -p "$JETPACK_DOWNLOADS" || fail
 install_binaries #JELENA iffy about this one still
 mkdir -p "$SGE_ROOT/conf" || fail
 chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT/conf" || fail
