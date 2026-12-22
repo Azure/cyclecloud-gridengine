@@ -18,12 +18,6 @@ PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version) || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
-update_hostname() {
-    # Forces execute node's hostname to be updated (scalelib is blocked until the hostname is correct)
-    # TODO: this installation status should be done by jetpack before cluster-inits are run
-    "${CYCLECLOUD_HOME}/system/embedded/bin/python" -c "import jetpack.converge as jc; jc._send_installation_status('warning')"
-}
-
 configure_namespace() {
     local mountpoint disabled
     mountpoint=$(jetpack config cyclecloud.mounts.nfs_sched.mountpoint "") || fail
@@ -220,7 +214,6 @@ install_execd() {
     fi
 }
 
-update_hostname 
 configure_namespace
 if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able to remove this - the bottom two lines looks like it could be enough 
 # the two lines below are submitter logic
