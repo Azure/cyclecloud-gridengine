@@ -84,18 +84,10 @@ configure_filesystem() {
 }
 
 install_packages() {
-    local package status
     case "$PLATFORM_FAMILY" in
         rhel)
-            for package in binutils hwloc; do
-                if rpm -q "$package" > /dev/null; then
-                    continue
-                else
-                    status=$?
-                fi
-                [[ $status == 1 ]] || fail "Cannot query package $package (rpm exit $status)"
-                yum install -y "$package" || fail
-            done
+            yum install -y binutils || fail
+            yum install -y hwloc || fail
             ;;
         *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
     esac
