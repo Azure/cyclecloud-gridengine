@@ -16,7 +16,6 @@ JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/
 PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version) || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
-
 create_admin() {
     if ! getent group "$ADMIN_GROUP" > /dev/null; then
         groupadd --gid "$ADMIN_GID" "$ADMIN_GROUP" || fail
@@ -143,18 +142,17 @@ write_compnode_config() {
 # Prevent execd installation from running until the hostname is authorized.
 authorize_hostname() {
     local attempt status
-    execute_hostname=$(jetpack props get vm.hostname) || fail
     for attempt in 1 2 3; do
         # use . here as /bin/sh may not have source defined.
         if /bin/sh -c '. /etc/profile.d/sgesettings.sh 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log &&
-            qconf -se "$1" 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log' sh "$execute_hostname"; then
+            qconf -se "$1" 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log' sh "$EXECUTE_HOSTNAME"; then
             return 0
         else
             status=$?
         fi
         if [[ $attempt -lt 3 ]]; then sleep 30 || fail; fi
     done
-    fail "gridengine node $execute_hostname not authorized yet. Exit code $status"
+    fail "gridengine node $EXECUTE_HOSTNAME not authorized yet. Exit code $status"
 }
 
 # This starts the sge_execd process as well - also requires host to be authorized.
@@ -170,9 +168,9 @@ install_execd() {
         fi
         source /etc/profile.d/sgesettings.sh
         which qconf > /dev/null || exit 1
-        qconf -se "$execute_hostname" > /dev/null
+        qconf -se "$EXECUTE_HOSTNAME" > /dev/null
         if [ $? != 0 ]; then
-            echo "$execute_hostname is not authorized to join the cluster yet."
+            echo "$EXECUTE_HOSTNAME is not authorized to join the cluster yet."
             exit 2
         fi
         cd "$SGE_ROOT" || exit 1
@@ -202,8 +200,8 @@ install_execd() {
 if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able to remove this - the bottom two lines looks like it could be enough 
 # the two lines below are submitter logic
 create_admin
-link_settings  
-install_packages # removed ubuntu logic bc we dont support that anymore 
+link_settings
+install_packages
 if [[ $SHARED_BIN != "true" ]]; then
     mkdir -p "$SGE_ROOT" || fail
     chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
@@ -213,7 +211,7 @@ fi
 configure_services 
 install_preemption_files
 write_compnode_config 
-authorize_hostname # CHECKED UP TO HERE
+authorize_hostname
 install_execd
 
 #JELENA: why do we even have a managed_fs variable? do we need it
