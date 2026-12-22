@@ -35,12 +35,15 @@ link_settings() {
 }
 
 configure_filesystem() {
-    local root_base mount_base dir script
+    local root_base mount_base sched_mount remote_sgeroot dir script
     create_admin
 
+    sched_mount=$(jetpack config cshared.client.defaults.sched.mountpoint /sched) || fail
+    remote_sgeroot=${SGE_ROOT//\/sched/"$sched_mount"}
     root_base=${SGE_ROOT#/} # Remove leading /
     root_base=/${root_base%%/*}
-    mount_base=/sched
+    mount_base=${sched_mount#/}
+    mount_base=/${mount_base%%/*}
     if [[ $root_base == "$mount_base" ]]; then
         echo "gridengine nfs mounted at sge_root"
         if [[ $SHARED_SPOOL != "true" ]]; then
@@ -60,21 +63,21 @@ configure_filesystem() {
         done
         echo "Gridengine shared config, linking config to shared"
         for dir in default/common util host_tokens; do
-            ln -sfnT "$SGE_ROOT/$dir" "$SGE_ROOT/$dir" || fail
+            ln -sfnT "$remote_sgeroot/$dir" "$SGE_ROOT/$dir" || fail
         done
         for script in install_execd install_qmaster inst_sge SGESuspend.sh SGETerm.sh; do
-            ln -sfnT "$SGE_ROOT/$script" "$SGE_ROOT/$script" || fail
+            ln -sfnT "$remote_sgeroot/$script" "$SGE_ROOT/$script" || fail
         done
         if [[ $SHARED_BIN == "true" ]]; then # meaning #not shared_
             echo "Gridengine shared binaries, linking binaries to shared"
-            ln -sfnT "$SGE_ROOT/bin" "$SGE_ROOT/bin" || fail
-            ln -sfnT "$SGE_ROOT/utilbin" "$SGE_ROOT/utilbin" || fail
+            ln -sfnT "$remote_sgeroot/bin" "$SGE_ROOT/bin" || fail
+            ln -sfnT "$remote_sgeroot/utilbin" "$SGE_ROOT/utilbin" || fail
             mkdir -p "$SGE_ROOT/default/spool" || fail
             chown "$ADMIN_USER:$ADMIN_GROUP" "$SGE_ROOT/default/spool" || fail
             chmod 0755 "$SGE_ROOT/default/spool" || fail
         elif [[ $SHARED_SPOOL == "true" ]]; then
             echo "Gridengine shared spool, linking spool to shared"
-            ln -sfnT "$SGE_ROOT/default/spool" "$SGE_ROOT/default/spool" || fail
+            ln -sfnT "$remote_sgeroot/default/spool" "$SGE_ROOT/default/spool" || fail
         fi
     fi
     link_settings
