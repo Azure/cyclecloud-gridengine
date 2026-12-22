@@ -39,17 +39,6 @@ install_packages() {
     esac
 }
 
-configure_namespace() {
-    local mountpoint disabled
-    mountpoint=$(jetpack config cyclecloud.mounts.nfs_sched.mountpoint "") ||
-        fail
-    disabled=$(jetpack config cyclecloud.mounts.nfs_sched.disabled false) ||
-        fail
-    if [[ $mountpoint == /sched-main && ${disabled,,} != true ]]; then
-        bash "$ASSETS/sbin/sched_namespace.sh" "$CLUSTER_NAME" || fail
-    fi
-}
-
 create_admin() {
     local status
     getent group "$ADMIN_GROUP" > /dev/null || {
@@ -429,7 +418,6 @@ install_autoscaler() {
     )
 }
 
-configure_namespace
 mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$STATE_DIR" || fail
 install_packages 
 create_admin 

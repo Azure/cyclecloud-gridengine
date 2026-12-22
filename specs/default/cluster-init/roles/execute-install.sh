@@ -13,19 +13,9 @@ SHARED_SPOOL=$(jetpack config gridengine.shared.spool true) || fail
 COMPNODE_CONFIG=/opt/cycle/jetpack/system/chef/cache/compnode.conf
 JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
 JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
-CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
 PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version) || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
-
-configure_namespace() {
-    local mountpoint disabled
-    mountpoint=$(jetpack config cyclecloud.mounts.nfs_sched.mountpoint "") || fail
-    disabled=$(jetpack config cyclecloud.mounts.nfs_sched.disabled false) || fail
-    if [[ $mountpoint == /sched-main && ${disabled,,} != true ]]; then
-        bash "$ASSETS/sbin/sched_namespace.sh" "$CLUSTER_NAME" || fail
-    fi
-}
 
 create_admin() {
     if ! getent group "$ADMIN_GROUP" > /dev/null; then
@@ -214,7 +204,6 @@ install_execd() {
     fi
 }
 
-configure_namespace
 if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able to remove this - the bottom two lines looks like it could be enough 
 # the two lines below are submitter logic
 create_admin
