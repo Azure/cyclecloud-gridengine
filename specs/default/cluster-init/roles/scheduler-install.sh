@@ -39,22 +39,6 @@ install_packages() {
     esac
 }
 
-create_admin() {
-    local status
-    getent group "$ADMIN_GROUP" > /dev/null || {
-        status=$?
-        [[ $status == 2 ]] || fail "Cannot look up group $ADMIN_GROUP (getent exit $status)"
-        groupadd --gid "$ADMIN_GID" "$ADMIN_GROUP" || fail
-    }
-    getent passwd "$ADMIN_USER" > /dev/null || {
-        status=$?
-        [[ $status == 2 ]] || fail "Cannot look up user $ADMIN_USER (getent exit $status)"
-        useradd -M --uid "$ADMIN_UID" --gid "$ADMIN_USER_GID" --home-dir "$ADMIN_HOME" \
-            --shell "$ADMIN_SHELL" --comment "$ADMIN_DESCRIPTION" "$ADMIN_USER" ||
-            fail
-    }
-}
-
 install_qmaster() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/$NODE_NAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \

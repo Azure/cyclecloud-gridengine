@@ -6,6 +6,16 @@ fail() {
     exit 2
 }
 
+create_admin() {
+    if ! getent group "$ADMIN_GROUP" > /dev/null; then
+        groupadd --gid "$ADMIN_GID" "$ADMIN_GROUP" || fail
+    fi
+    if ! getent passwd "$ADMIN_USER" > /dev/null; then
+        useradd -M --uid "$ADMIN_UID" --gid "$ADMIN_USER_GID" --home-dir "$ADMIN_HOME" \
+            --shell "$ADMIN_SHELL" --comment "$ADMIN_DESCRIPTION" "$ADMIN_USER" || fail
+    fi
+}
+
 # this function replicates the old _install.rb logic for installing Grid Engine binaries
 install_binaries() {
     local extension=$PACKAGE_EXTENSION architecture=bin-lx-amd64 binary_dir=lx-amd64

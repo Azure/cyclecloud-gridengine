@@ -16,15 +16,6 @@ JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/
 PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version) || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
-create_admin() {
-    if ! getent group "$ADMIN_GROUP" > /dev/null; then
-        groupadd --gid "$ADMIN_GID" "$ADMIN_GROUP" || fail
-    fi
-    if ! getent passwd "$ADMIN_USER" > /dev/null; then
-        useradd -M --uid "$ADMIN_UID" --gid "$ADMIN_USER_GID" --home-dir "$ADMIN_HOME" \
-            --shell "$ADMIN_SHELL" --comment "$ADMIN_DESCRIPTION" "$ADMIN_USER" || fail
-    fi
-}
 
 link_settings() {
     ln -sfnT "$SGE_ROOT/default/common/settings.sh" /etc/profile.d/sgesettings.sh || fail
