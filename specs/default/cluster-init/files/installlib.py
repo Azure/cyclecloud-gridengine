@@ -1,7 +1,7 @@
 """Template rendering from Azure/cyclecloud-slurm's installlib.py."""
 
 import os
-from shutil import chown
+from shutil import chown, move
 import subprocess
 import sys
 from typing import Dict, Optional, Union
@@ -23,6 +23,10 @@ def template(
     mode: Union[str, int] = 600,
     variables: Optional[Dict] = None,
 ) -> None:
+
+    if os.path.exists(dest):
+        move(dest, f"{dest}.backup")
+
     variables = variables or {}
     if isinstance(mode, str):
         mode = int(mode)
