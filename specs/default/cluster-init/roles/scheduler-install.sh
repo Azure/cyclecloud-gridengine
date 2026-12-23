@@ -257,9 +257,7 @@ weight_queue_seqno                0.000000'; fi)" || fail
 }
 
 configure_scheduler() {
-    local name current install_file
-    
-    clear_old_hosts
+    local name current install_file hook_source hook_destination
 
     apply_once gridengine.global.set qconf -Mconf "$SGE_ROOT/conf/global"
     apply_once gridengine.sched.set qconf -Msconf "$SGE_ROOT/conf/sched"
@@ -297,11 +295,15 @@ license_oversubscription    NONE'; fi)" || fail
         "$SGE_ROOT/conf/gridengine.q" root root "$TEMPLATES/gridengine.q.template" 755 \
         "SGE_ROOT=$SGE_ROOT" "NODE_NAME=$NODE_NAME" || fail
 
-    mkdir -p "$SGE_ROOT/hooks" || fail 
-    cp -r "$ASSETS/hooks/." "$SGE_ROOT/hooks/" || fail
-    chown -R root:root "$SGE_ROOT/hooks" || fail
-    find "$SGE_ROOT/hooks" -type d -exec chmod 0755 {} + || fail
-    find "$SGE_ROOT/hooks" -type f -exec chmod 0644 {} + || fail
+    mkdir -p "$SGE_ROOT/hooks/examples" || fail
+    chown root:root "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
+    chmod 0755 "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
+    for hook_source in "$ASSETS"/hooks/examples/*; do
+        hook_destination="$SGE_ROOT/hooks/examples/${hook_source##*/}"
+        cp "$hook_source" "$hook_destination" || fail
+        chown root:root "$hook_destination" || fail
+        chmod 0644 "$hook_destination" || fail
+    done
 
     cp "$ASSETS/sbin/SGESuspend.sh" "$ASSETS/sbin/SGETerm.sh" "$SGE_ROOT/" || fail
     chown root:root "$SGE_ROOT/SGESuspend.sh" "$SGE_ROOT/SGETerm.sh" || fail
@@ -434,6 +436,7 @@ write_scheduler_configs
 configure_services
 . /etc/cluster-setup.sh || fail 
 wait_for_qmaster #JELENA: this can probably be corrected idk if i like the prints, but good enough for now
+clear_old_hosts
 configure_scheduler 
 configure_monitoring
 install_autoscaler
