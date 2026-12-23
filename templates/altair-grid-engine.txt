@@ -81,6 +81,7 @@ Autoscale = $Autoscale
     AdditionalClusterInitSpecs = $SchedulerClusterInitSpecs
     
         [[[configuration]]]
+        gridengine.role = scheduler
         cyclecloud.discoverable = true
         cyclecloud.mounts.nfs_sched.disabled = true
         cyclecloud.mounts.nfs_shared.disabled = ${NFSType != "External"}
