@@ -93,7 +93,7 @@ install_packages() {
 }
 
 configure_services() {
-    local service template destination
+    local service template destination qmaster_port execd_port
     # default case systemd
     INIT_SYSTEM=systemd
     EXECD_SERVICE=sgeexecd.service
@@ -105,17 +105,20 @@ configure_services() {
     for service in sgeexecd sgemasterd; do
         template="$service.service.template"
         destination="/etc/systemd/system/$service.service"
+        qmaster_port=$QMASTER_PORT
+        execd_port=$EXECD_PORT
         if [[ $INIT_SYSTEM == sysv ]]; then
             template="$service.init.template"
             destination="/etc/init.d/$service"
+            # The Chef SysV templates hardcode the cell and ports.
+            qmaster_port=537
+            execd_port=538
         fi
-        # The Chef SysV templates hardcode the cell and ports.
         "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
             "$destination" root root "$TEMPLATES/$template" 755 \
             "SGE_ROOT=$SGE_ROOT" "SGE_CELL=$SGE_CELL" \
             "SGE_ROOT_ASSIGNMENT=SGE_ROOT=$SGE_ROOT" "SGE_CELL_ASSIGNMENT=SGE_CELL=default" \
-            "QMASTER_PORT=$(if [[ $INIT_SYSTEM == sysv ]]; then echo 537; else echo "$QMASTER_PORT"; fi)" \
-            "EXECD_PORT=$(if [[ $INIT_SYSTEM == sysv ]]; then echo 538; else echo "$EXECD_PORT"; fi)" || fail
+            "QMASTER_PORT=$qmaster_port" "EXECD_PORT=$execd_port" || fail
     done
 }
 
