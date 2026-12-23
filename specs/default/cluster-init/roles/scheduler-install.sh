@@ -229,13 +229,9 @@ EOF
 }
 
 write_scheduler_configs() {
-    case "$PLATFORM_FAMILY" in
-        rhel) MAIL_ROOT=/bin ;;
-        *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
-    esac
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/global" root root "$TEMPLATES/global.template" 755 \
-        "EXECD_SPOOL=$EXECD_SPOOL" "MAIL_ROOT=$MAIL_ROOT" "GID_RANGE=$GID_RANGE" || fail
+        "EXECD_SPOOL=$EXECD_SPOOL" "MAIL_ROOT=/bin" "GID_RANGE=$GID_RANGE" || fail
     # Optional blocks start with a newline so omitted settings leave no blank lines.
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/sched" root root "$TEMPLATES/sched.template" 755 \
