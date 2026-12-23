@@ -24,7 +24,7 @@ CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
 NODE_NAME=$(jetpack props get vm.fqdn "") || fail
 JETPACK_VERSION=$(jetpack --version) || fail
 PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
-VERSION_ID=$(jetpack props get os.version "") || fail
+VERSION_ID=$(jetpack props get os.version) || fail
 RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes slots,slot_type,nodearray,m_mem_free,exclusive) || fail
 
 install_packages() {
@@ -248,7 +248,7 @@ preemptees_keep_resources         FALSE
 max_preemptees                    0
 preemption_distance               00:15:00
 preemption_priority_adjustments   NONE'; fi)" \
-        "LOAD_SORT_SETTINGS=$(if [[ $GE_MAKE == sge ]] || version_at_least 8.6.0 "$GE_VERSION"; then echo '
+        "LOAD_SORT_SETTINGS=$(if { [[ $GE_MAKE == ge ]] && version_at_least 8.6.0 "$GE_VERSION"; } || [[ $GE_MAKE == sge ]]; then echo '
 load_formula                      np_load_avg
 queue_sort_method                 load'; fi)" \
         "HOST_SORT_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.6.0; then echo '
@@ -402,18 +402,19 @@ install_autoscaler() {
     username=$(jetpack config cyclecloud.config.username "") || fail
     url=$(jetpack config cyclecloud.config.web_server "") || fail
     (
+        set -x
         cd "$BOOTSTRAP" || fail
         rm -f -- "$INSTALLER" || fail
         jetpack download "$INSTALLER" --project gridengine ./ || fail
         tar -xzf "$INSTALLER" || fail
         cd cyclecloud-gridengine || fail
         mkdir -p "$INSTALL_DIR/venv" || fail
-        bash ./install.sh --install-python3 --venv "$INSTALL_DIR/venv" || fail
-        bash ./generate_autoscale_json.sh   --cluster-name "$CLUSTER_NAME" \
-                                            --username "$username" \
-                                            --url "$url" \
-                                            --relevant-complexes "$RELEVANT_COMPLEXES" \
-                                            --idle-timeout "$IDLE_TIMEOUT" || fail
+        ./install.sh --install-python3 --venv "$INSTALL_DIR/venv" || fail
+        ./generate_autoscale_json.sh   --cluster-name "$CLUSTER_NAME" \
+                                       --username "$username" \
+                                       --url "$url" \
+                                       --relevant-complexes "$RELEVANT_COMPLEXES" \
+                                       --idle-timeout "$IDLE_TIMEOUT" || fail
         touch "$marker" || fail
     )
 }
