@@ -1,0 +1,146 @@
+#!/bin/bash
+set -eo pipefail
+umask 0022
+
+source "${CYCLECLOUD_PROJECT_PATH}/default/files/utils.sh" || exit 1
+source "${CYCLECLOUD_PROJECT_PATH}/default/files/defaults.sh" || exit 1
+
+ASSETS="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine" #JELENA: idk if i like the name of this variable
+TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
+MANAGED_FS=$(jetpack config gridengine.managed_fs true) || fail
+SHARED_BIN=$(jetpack config gridengine.shared.bin true) || fail
+SHARED_SPOOL=$(jetpack config gridengine.shared.spool true) || fail
+JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
+COMPNODE_CONFIG="$JETPACK_HOME/system/chef/cache/compnode.conf"
+JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
+EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
+
+if [[ $MANAGED_FS == "true" ]]; then
+    create_admin
+
+    sched_mount=$(jetpack config cshared.client.defaults.sched.mountpoint /sched) || fail
+    remote_sgeroot=${SGE_ROOT//\/sched/"$sched_mount"}
+    root_base=${SGE_ROOT#/} # Remove leading /
+    root_base=/${root_base%%/*}
+    mount_base=${sched_mount#/}
+    mount_base=/${mount_base%%/*}
+    if [[ $root_base == "$mount_base" ]]; then
+        echo "gridengine nfs mounted at sge_root"
+        if [[ $SHARED_SPOOL != "true" ]]; then
+            echo "gridengine.root and cshared.client.defaults.sched.mountpoint coincide, ignoring gridengine.shared.spool = false" >&2
+        fi
+        if [[ $SHARED_BIN != "true" ]]; then
+            echo "gridengine.root and cshared.client.defaults.sched.mountpoint coincide, ignoring gridengine.shared.bin = false" >&2
+        fi
+    elif [[ $SHARED_BIN == "true" && $SHARED_SPOOL == "true" ]]; then # all shared, link root dirs
+        ln -sfnT "$mount_base" "$root_base" || fail
+    else # selective links
+        echo "Gridengine selectively link shared dirs in sge_root"
+        for dir in conf default; do
+            mkdir -p "$SGE_ROOT/$dir" || fail
+            chown "$ADMIN_USER:$ADMIN_GROUP" "$SGE_ROOT/$dir" || fail
+            chmod 0755 "$SGE_ROOT/$dir" || fail
+        done
+        echo "Gridengine shared config, linking config to shared"
+        for dir in default/common util host_tokens; do
+            ln -sfnT "$remote_sgeroot/$dir" "$SGE_ROOT/$dir" || fail
+        done
+        for script in install_execd install_qmaster inst_sge SGESuspend.sh SGETerm.sh; do
+            ln -sfnT "$remote_sgeroot/$script" "$SGE_ROOT/$script" || fail
+        done
+        if [[ $SHARED_BIN == "true" ]]; then # meaning #not shared_
+            echo "Gridengine shared binaries, linking binaries to shared"
+            ln -sfnT "$remote_sgeroot/bin" "$SGE_ROOT/bin" || fail
+            ln -sfnT "$remote_sgeroot/utilbin" "$SGE_ROOT/utilbin" || fail
+            mkdir -p "$SGE_ROOT/default/spool" || fail
+            chown "$ADMIN_USER:$ADMIN_GROUP" "$SGE_ROOT/default/spool" || fail
+            chmod 0755 "$SGE_ROOT/default/spool" || fail
+        elif [[ $SHARED_SPOOL == "true" ]]; then
+            echo "Gridengine shared spool, linking spool to shared"
+            ln -sfnT "$remote_sgeroot/default/spool" "$SGE_ROOT/default/spool" || fail
+        fi
+    fi
+    link_settings default
+fi
+
+# the two lines below are submitter logic
+create_admin
+link_settings default
+
+if [[ $SHARED_BIN != "true" ]]; then
+    mkdir -p "$SGE_ROOT" || fail
+    chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
+    chmod 0755 "$SGE_ROOT" || fail
+
+    install_binaries
+fi
+render_service_units
+
+mkdir -p /etc/acpi/events || fail
+cp "$ASSETS/conf/preempted" /etc/acpi/events/preempted || fail
+chmod 0644 /etc/acpi/events/preempted || fail
+cp "$ASSETS/sbin/preempted.sh" /etc/acpi/preempted.sh || fail
+chmod 0755 /etc/acpi/preempted.sh || fail
+
+# Store node conf file to local disk to avoid requiring shared filesystem
+mkdir -p "${COMPNODE_CONFIG%/*}" || fail
+"$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+    "$COMPNODE_CONFIG" root root "$TEMPLATES/compnode.conf.template" 644 \
+    "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
+    "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
+    "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
+    "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
+    "NODE_NAME=$EXECUTE_HOSTNAME" "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" || fail
+
+# Prevent execd installation from running until the hostname is authorized.
+authorized=false
+for attempt in 1 2 3; do
+    # use . here as /bin/sh may not have source defined.
+    if /bin/sh -c '. /etc/profile.d/sgesettings.sh 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log &&
+        qconf -se "$1" 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log' sh "$EXECUTE_HOSTNAME"; then
+        authorized=true
+        break
+    else
+        status=$?
+    fi
+    if [[ $attempt -lt 3 ]]; then sleep 30 || fail; fi
+done
+[[ $authorized == true ]] || fail "gridengine node $EXECUTE_HOSTNAME not authorized yet. Exit code $status"
+
+# This starts the sge_execd process as well - also requires host to be authorized.
+if [[ ! -e /etc/gridengineexecd.installed ]]; then
+    (
+        set +e
+        set +o pipefail
+        set -x
+        if [ ! -e /etc/profile.d/sgesettings.sh ]; then
+            echo Waiting for scheduler
+            exit 1
+        fi
+        source /etc/profile.d/sgesettings.sh
+        which qconf > /dev/null || exit 1
+        qconf -se "$EXECUTE_HOSTNAME" > /dev/null
+        if [ $? != 0 ]; then
+            echo "$EXECUTE_HOSTNAME is not authorized to join the cluster yet."
+            exit 2
+        fi
+        cd "$SGE_ROOT" || exit 1
+        ./inst_sge -x -noremote -auto "$COMPNODE_CONFIG"
+        if [ $? == 0 ]; then
+            touch /etc/gridengineexecd.installed
+            exit 0
+        fi
+        install_file=$(ls -t /tmp/install.* | grep -E 'install\.[0-9]+' | head -n 1)
+        if [ ! -e $install_file ]; then
+            echo There is no install log file 1>&2
+            exit 1
+        fi
+        echo Here are the contents of $install_file 1>&2
+        cat $install_file >&2
+        exit 1
+    ) || exit $?
+    systemctl daemon-reload || fail
+    systemctl enable sgeexecd.service || fail
+fi
+
+#JELENA: why do we even have a managed_fs variable? do we need it
