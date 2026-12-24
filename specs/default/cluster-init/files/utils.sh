@@ -24,6 +24,17 @@ link_settings() {
     ln -sfnT "$SGE_ROOT/$cell/common/settings.csh" /etc/cluster-setup.csh || fail
 }
 
+render_service_units() {
+    local service service_name service_initfile
+    for service in sgeexecd sgemasterd; do
+        service_name="$service.service"
+        service_initfile="/etc/systemd/system/$service_name"
+        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+            "$service_initfile" root root "$TEMPLATES/$service_name.template" 755 \
+            "SGE_ROOT=$SGE_ROOT" "SGE_CELL=$SGE_CELL" || fail
+    done
+}
+
 # this function replicates the old _install.rb logic for installing Grid Engine binaries
 install_binaries() {
     local extension=$PACKAGE_EXTENSION architecture=bin-lx-amd64 binary_dir=lx-amd64

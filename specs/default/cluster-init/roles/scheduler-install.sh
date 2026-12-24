@@ -23,8 +23,6 @@ SERVICE_STATUS_ROUTING_KEY=$(jetpack config cyclecloud.service_status.routing_ke
 CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
 NODE_NAME=$(jetpack props get vm.fqdn "") || fail
 JETPACK_VERSION=$(jetpack --version) || fail
-PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
-VERSION_ID=$(jetpack props get os.version) || fail
 RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes slots,slot_type,nodearray,m_mem_free,exclusive) || fail
 
 install_qmaster() {
@@ -51,52 +49,14 @@ install_qmaster() {
 }
 
 configure_services() {
-    local sge_service sge_service_template sge_service_name sge_service_initfile
-    local sge_execd_service sge_qmasterd_service
-    local -a sge_services=(sgeexecd sgemasterd) sge_service_names=()
-    # default case systemd
-    INIT_SYSTEM=systemd
-    # edge case sysvinit
-    if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -le 6 ]]; then INIT_SYSTEM=sysv; fi
-    for sge_service in "${sge_services[@]}"; do
-        sge_service_template="$sge_service.service.template"
-        sge_service_name="$sge_service.service"
-        sge_service_initfile="/etc/systemd/system/$sge_service_name"
-        if [[ $INIT_SYSTEM == sysv ]]; then
-            sge_service_template="$sge_service.init.template"
-            sge_service_name="$sge_service"
-            sge_service_initfile="/etc/init.d/$sge_service"
-        fi
-        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
-            "$sge_service_initfile" root root "$TEMPLATES/$sge_service_template" 755 \
-            "SGE_ROOT=$SGE_ROOT" "SGE_CELL=$SGE_CELL" \
-            "SGE_ROOT_ASSIGNMENT=SGE_ROOT=\"$SGE_ROOT\"" \
-            "SGE_CELL_ASSIGNMENT=SGE_CELL=\"$SGE_CELL\"" \
-            "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" || fail
-        sge_service_names+=("$sge_service_name")
-    done
-
-    sge_execd_service=${sge_service_names[0]}
-    sge_qmasterd_service=${sge_service_names[1]}
-
-    if [[ $INIT_SYSTEM == systemd ]]; then #JELENA: when testing check for legacy rhel AND systemctl paths
-        systemctl daemon-reload || fail
-        systemctl enable "$sge_execd_service" || fail
-    else
-        chkconfig --add "$sge_execd_service" || fail
-        chkconfig "$sge_execd_service" on || fail
-    fi
+    render_service_units
+    systemctl daemon-reload || fail
+    systemctl enable sgeexecd.service || fail
     if ps aux | grep sge_qmaster | grep -v grep | grep qmaster > /dev/null; then
         "$SGE_ROOT/$SGE_CELL/common/sgemaster" stop || fail
     fi
-    if [[ $INIT_SYSTEM == systemd ]]; then
-        systemctl enable "$sge_qmasterd_service" || fail
-        systemctl start "$sge_qmasterd_service" || fail
-    else
-        chkconfig --add "$sge_qmasterd_service" || fail
-        chkconfig "$sge_qmasterd_service" on || fail
-        service "$sge_qmasterd_service" start || fail
-    fi
+    systemctl enable sgemasterd.service || fail
+    systemctl start sgemasterd.service || fail
 }
 
 wait_for_qmaster() {

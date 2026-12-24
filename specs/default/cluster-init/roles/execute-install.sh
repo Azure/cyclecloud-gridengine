@@ -13,8 +13,6 @@ SHARED_SPOOL=$(jetpack config gridengine.shared.spool true) || fail
 JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
 COMPNODE_CONFIG="$JETPACK_HOME/system/chef/cache/compnode.conf"
 JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
-PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
-VERSION_ID=$(jetpack props get os.version) || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
 configure_filesystem() {
@@ -64,36 +62,6 @@ configure_filesystem() {
         fi
     fi
     link_settings default
-}
-
-configure_services() {
-    local service template destination qmaster_port execd_port
-    # default case systemd
-    INIT_SYSTEM=systemd
-    EXECD_SERVICE=sgeexecd.service
-    # edge case sysvinit
-    if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -le 6 ]]; then
-        INIT_SYSTEM=sysv
-        EXECD_SERVICE=sgeexecd
-    fi
-    for service in sgeexecd sgemasterd; do
-        template="$service.service.template"
-        destination="/etc/systemd/system/$service.service"
-        qmaster_port=$QMASTER_PORT
-        execd_port=$EXECD_PORT
-        if [[ $INIT_SYSTEM == sysv ]]; then
-            template="$service.init.template"
-            destination="/etc/init.d/$service"
-            # The Chef SysV templates hardcode the cell and ports.
-            qmaster_port=537
-            execd_port=538
-        fi
-        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
-            "$destination" root root "$TEMPLATES/$template" 755 \
-            "SGE_ROOT=$SGE_ROOT" "SGE_CELL=$SGE_CELL" \
-            "SGE_ROOT_ASSIGNMENT=SGE_ROOT=$SGE_ROOT" "SGE_CELL_ASSIGNMENT=SGE_CELL=default" \
-            "QMASTER_PORT=$qmaster_port" "EXECD_PORT=$execd_port" || fail
-    done
 }
 
 install_preemption_files() {
@@ -165,13 +133,8 @@ install_execd() {
         cat $install_file >&2
         exit 1
     ) || exit $?
-    if [[ $INIT_SYSTEM == systemd ]]; then
-        systemctl daemon-reload || fail
-        systemctl enable "$EXECD_SERVICE" || fail
-    else
-        chkconfig --add "$EXECD_SERVICE" || fail
-        chkconfig "$EXECD_SERVICE" on || fail
-    fi
+    systemctl daemon-reload || fail
+    systemctl enable sgeexecd.service || fail
 }
 
 if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able to remove this - the bottom two lines looks like it could be enough 
@@ -184,7 +147,7 @@ if [[ $SHARED_BIN != "true" ]]; then
     chmod 0755 "$SGE_ROOT" || fail
     install_binaries
 fi
-configure_services 
+render_service_units
 install_preemption_files
 write_compnode_config 
 authorize_hostname
