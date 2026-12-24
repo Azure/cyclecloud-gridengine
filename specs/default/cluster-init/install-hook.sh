@@ -13,4 +13,17 @@ case "$ROLE" in
     *) fail "Unknown gridengine role '$ROLE'" ;;
 esac
 
+PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
+case "$PLATFORM_FAMILY" in
+    rhel)
+        yum install -y binutils || fail
+        yum install -y hwloc || fail
+        if [[ $ROLE == scheduler ]]; then
+            yum install -y epel-release || fail
+            yum install -y jemalloc || fail
+        fi
+        ;;
+    *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
+esac
+
 bash "${CYCLECLOUD_PROJECT_PATH}/default/roles/${ROLE_SCRIPT}" || fail

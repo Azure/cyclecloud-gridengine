@@ -27,18 +27,6 @@ PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version) || fail
 RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes slots,slot_type,nodearray,m_mem_free,exclusive) || fail
 
-install_packages() {
-    case "$PLATFORM_FAMILY" in
-        rhel)
-            yum install -y binutils || fail
-            yum install -y hwloc || fail
-            yum install -y epel-release || fail # Install EPEL for jemalloc
-            yum install -y jemalloc || fail # jemalloc depends on EPEL
-            ;;
-        *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
-    esac
-}
-
 install_qmaster() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/$NODE_NAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \
@@ -402,7 +390,6 @@ install_autoscaler() {
 }
 
 mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$STATE_DIR" || fail
-install_packages 
 create_admin 
 
 mkdir -p "$SGE_ROOT" || fail

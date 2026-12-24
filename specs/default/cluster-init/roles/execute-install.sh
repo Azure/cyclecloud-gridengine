@@ -73,16 +73,6 @@ configure_filesystem() {
     link_settings
 }
 
-install_packages() {
-    case "$PLATFORM_FAMILY" in
-        rhel)
-            yum install -y binutils || fail
-            yum install -y hwloc || fail
-            ;;
-        *) fail "Unsupported platform family: $PLATFORM_FAMILY" ;;
-    esac
-}
-
 configure_services() {
     local service template destination qmaster_port execd_port
     # default case systemd
@@ -195,7 +185,6 @@ if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able 
 # the two lines below are submitter logic
 create_admin
 link_settings
-install_packages
 if [[ $SHARED_BIN != "true" ]]; then
     mkdir -p "$SGE_ROOT" || fail
     chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
