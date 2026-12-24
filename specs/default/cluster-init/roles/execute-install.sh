@@ -17,13 +17,6 @@ PLATFORM_FAMILY=$(jetpack config platform_family "") || fail
 VERSION_ID=$(jetpack props get os.version) || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
-link_settings() {
-    ln -sfnT "$SGE_ROOT/default/common/settings.sh" /etc/profile.d/sgesettings.sh || fail
-    ln -sfnT "$SGE_ROOT/default/common/settings.csh" /etc/profile.d/sgesettings.csh || fail
-    ln -sfnT "$SGE_ROOT/default/common/settings.sh" /etc/cluster-setup.sh || fail
-    ln -sfnT "$SGE_ROOT/default/common/settings.csh" /etc/cluster-setup.csh || fail
-}
-
 configure_filesystem() {
     local root_base mount_base sched_mount remote_sgeroot dir script
     create_admin
@@ -70,7 +63,7 @@ configure_filesystem() {
             ln -sfnT "$remote_sgeroot/default/spool" "$SGE_ROOT/default/spool" || fail
         fi
     fi
-    link_settings
+    link_settings default
 }
 
 configure_services() {
@@ -184,7 +177,7 @@ install_execd() {
 if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able to remove this - the bottom two lines looks like it could be enough 
 # the two lines below are submitter logic
 create_admin
-link_settings
+link_settings default
 if [[ $SHARED_BIN != "true" ]]; then
     mkdir -p "$SGE_ROOT" || fail
     chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail

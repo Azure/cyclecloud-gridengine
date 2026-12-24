@@ -45,14 +45,8 @@ install_qmaster() {
             ./inst_sge -m -auto "$SGE_ROOT/conf/$NODE_NAME.conf" || fail
         )
     fi
-    
-    # -s creates a symbolic link.
-    # -f replaces an existing destination, so reruns don’t fail.
-    # -n treats an existing symlink to a directory as the destination to replace, rather than creating a link inside that directory.
-    ln -sfn "$SGE_ROOT/$SGE_CELL/common/settings.sh" /etc/profile.d/sgesettings.sh || fail
-    ln -sfn "$SGE_ROOT/$SGE_CELL/common/settings.csh" /etc/profile.d/sgesettings.csh || fail
-    ln -sfn "$SGE_ROOT/$SGE_CELL/common/settings.sh" /etc/cluster-setup.sh || fail
-    ln -sfn "$SGE_ROOT/$SGE_CELL/common/settings.csh" /etc/cluster-setup.csh || fail
+
+    link_settings "$SGE_CELL"
     if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -lt 7 ]]; then
         hostname -s > "$SGE_ROOT/$SGE_CELL/common/act_qmaster" || fail #JELENA: check what this gives and compare to node:hostname
     else

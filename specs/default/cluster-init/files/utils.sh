@@ -16,6 +16,14 @@ create_admin() {
     fi
 }
 
+link_settings() {
+    local cell=$1
+    ln -sfnT "$SGE_ROOT/$cell/common/settings.sh" /etc/profile.d/sgesettings.sh || fail
+    ln -sfnT "$SGE_ROOT/$cell/common/settings.csh" /etc/profile.d/sgesettings.csh || fail
+    ln -sfnT "$SGE_ROOT/$cell/common/settings.sh" /etc/cluster-setup.sh || fail
+    ln -sfnT "$SGE_ROOT/$cell/common/settings.csh" /etc/cluster-setup.csh || fail
+}
+
 # this function replicates the old _install.rb logic for installing Grid Engine binaries
 install_binaries() {
     local extension=$PACKAGE_EXTENSION architecture=bin-lx-amd64 binary_dir=lx-amd64
