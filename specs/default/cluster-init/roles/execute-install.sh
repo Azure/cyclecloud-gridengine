@@ -15,8 +15,7 @@ COMPNODE_CONFIG="$JETPACK_HOME/system/chef/cache/compnode.conf"
 JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
-configure_filesystem() {
-    local root_base mount_base sched_mount remote_sgeroot dir script
+if [[ $MANAGED_FS == "true" ]]; then
     create_admin
 
     sched_mount=$(jetpack config cshared.client.defaults.sched.mountpoint /sched) || fail
@@ -62,47 +61,54 @@ configure_filesystem() {
         fi
     fi
     link_settings default
-}
+fi
 
-install_preemption_files() {
-    mkdir -p /etc/acpi/events || fail
-    cp "$ASSETS/conf/preempted" /etc/acpi/events/preempted || fail
-    chmod 0644 /etc/acpi/events/preempted || fail
-    cp "$ASSETS/sbin/preempted.sh" /etc/acpi/preempted.sh || fail
-    chmod 0755 /etc/acpi/preempted.sh || fail
-}
+# the two lines below are submitter logic
+create_admin
+link_settings default
+
+if [[ $SHARED_BIN != "true" ]]; then
+    mkdir -p "$SGE_ROOT" || fail
+    chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
+    chmod 0755 "$SGE_ROOT" || fail
+
+    install_binaries
+fi
+render_service_units
+
+mkdir -p /etc/acpi/events || fail
+cp "$ASSETS/conf/preempted" /etc/acpi/events/preempted || fail
+chmod 0644 /etc/acpi/events/preempted || fail
+cp "$ASSETS/sbin/preempted.sh" /etc/acpi/preempted.sh || fail
+chmod 0755 /etc/acpi/preempted.sh || fail
 
 # Store node conf file to local disk to avoid requiring shared filesystem
-write_compnode_config() {
-    mkdir -p "${COMPNODE_CONFIG%/*}" || fail
-    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
-        "$COMPNODE_CONFIG" root root "$TEMPLATES/compnode.conf.template" 644 \
-        "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
-        "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
-        "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
-        "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
-        "NODE_NAME=$EXECUTE_HOSTNAME" "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" || fail
-}
+mkdir -p "${COMPNODE_CONFIG%/*}" || fail
+"$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+    "$COMPNODE_CONFIG" root root "$TEMPLATES/compnode.conf.template" 644 \
+    "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
+    "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
+    "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
+    "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
+    "NODE_NAME=$EXECUTE_HOSTNAME" "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" || fail
 
 # Prevent execd installation from running until the hostname is authorized.
-authorize_hostname() {
-    local attempt status
-    for attempt in 1 2 3; do
-        # use . here as /bin/sh may not have source defined.
-        if /bin/sh -c '. /etc/profile.d/sgesettings.sh 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log &&
-            qconf -se "$1" 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log' sh "$EXECUTE_HOSTNAME"; then
-            return 0
-        else
-            status=$?
-        fi
-        if [[ $attempt -lt 3 ]]; then sleep 30 || fail; fi
-    done
-    fail "gridengine node $EXECUTE_HOSTNAME not authorized yet. Exit code $status"
-}
+authorized=false
+for attempt in 1 2 3; do
+    # use . here as /bin/sh may not have source defined.
+    if /bin/sh -c '. /etc/profile.d/sgesettings.sh 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log &&
+        qconf -se "$1" 2>> /tmp/authorized-hostname.log >> /tmp/authorized-hostname.log' sh "$EXECUTE_HOSTNAME"; then
+        authorized=true
+        break
+    else
+        status=$?
+    fi
+    if [[ $attempt -lt 3 ]]; then sleep 30 || fail; fi
+done
+[[ $authorized == true ]] || fail "gridengine node $EXECUTE_HOSTNAME not authorized yet. Exit code $status"
 
 # This starts the sge_execd process as well - also requires host to be authorized.
-install_execd() {
-    [[ ! -e /etc/gridengineexecd.installed ]] || return 0
+if [[ ! -e /etc/gridengineexecd.installed ]]; then
     (
         set +e
         set +o pipefail
@@ -135,22 +141,6 @@ install_execd() {
     ) || exit $?
     systemctl daemon-reload || fail
     systemctl enable sgeexecd.service || fail
-}
-
-if [[ $MANAGED_FS == "true" ]]; then configure_filesystem; fi #we might be able to remove this - the bottom two lines looks like it could be enough 
-# the two lines below are submitter logic
-create_admin
-link_settings default
-if [[ $SHARED_BIN != "true" ]]; then
-    mkdir -p "$SGE_ROOT" || fail
-    chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
-    chmod 0755 "$SGE_ROOT" || fail
-    install_binaries
 fi
-render_service_units
-install_preemption_files
-write_compnode_config 
-authorize_hostname
-install_execd
 
 #JELENA: why do we even have a managed_fs variable? do we need it
