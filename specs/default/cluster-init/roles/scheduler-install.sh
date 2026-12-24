@@ -47,11 +47,7 @@ install_qmaster() {
     fi
 
     link_settings "$SGE_CELL"
-    if [[ $PLATFORM_FAMILY == rhel && ${VERSION_ID%%.*} -lt 7 ]]; then
-        hostname -s > "$SGE_ROOT/$SGE_CELL/common/act_qmaster" || fail #JELENA: check what this gives and compare to node:hostname
-    else
-        hostname -f > "$SGE_ROOT/$SGE_CELL/common/act_qmaster" || fail
-    fi
+    hostname -f > "$SGE_ROOT/$SGE_CELL/common/act_qmaster" || fail
 }
 
 configure_services() {
