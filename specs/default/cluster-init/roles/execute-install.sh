@@ -15,9 +15,9 @@ COMPNODE_CONFIG="$JETPACK_HOME/system/chef/cache/compnode.conf"
 JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
-if [[ $MANAGED_FS == "true" ]]; then
-    create_admin
+create_admin
 
+if [[ $MANAGED_FS == "true" ]]; then
     sched_mount=$(jetpack config cshared.client.defaults.sched.mountpoint /sched) || fail
     remote_sgeroot=${SGE_ROOT//\/sched/"$sched_mount"}
     root_base=${SGE_ROOT#/} # Remove leading /
@@ -60,11 +60,8 @@ if [[ $MANAGED_FS == "true" ]]; then
             ln -sfnT "$remote_sgeroot/default/spool" "$SGE_ROOT/default/spool" || fail
         fi
     fi
-    link_settings default
 fi
 
-# the two lines below are submitter logic
-create_admin
 link_settings default
 
 if [[ $SHARED_BIN != "true" ]]; then
