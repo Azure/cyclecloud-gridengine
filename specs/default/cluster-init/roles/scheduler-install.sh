@@ -8,6 +8,7 @@ source "${CYCLECLOUD_PROJECT_PATH}/default/files/defaults.sh" || exit 1
 
 GRIDENGINE_FILES="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine"
 TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
+INSTALL_DIR=/opt/cycle/gridengine
 INSTALLER=$(jetpack config gridengine.installer cyclecloud-gridengine-pkg-2.1.2.tar.gz) || fail
 IDLE_TIMEOUT=$(jetpack config gridengine.idle_timeout 300) || fail
 SLOT_TYPE=$(jetpack config gridengine.slot_type scheduler) || fail
@@ -311,9 +312,9 @@ EOF
 install_autoscaler() {
     local marker="$BOOTSTRAP/gridenginevenv.installed" username url
     if [[ ! -e $BOOTSTRAP/gridengine/logging.conf ]]; then
-        cp "$GRIDENGINE_FILES/conf/logging.conf" /opt/cycle/gridengine/logging.conf || fail
-        chown root:root /opt/cycle/gridengine/logging.conf || fail
-        chmod 0644 /opt/cycle/gridengine/logging.conf || fail
+        cp "$GRIDENGINE_FILES/conf/logging.conf" "$INSTALL_DIR/logging.conf" || fail
+        chown root:root "$INSTALL_DIR/logging.conf" || fail
+        chmod 0644 "$INSTALL_DIR/logging.conf" || fail
     fi
     if [[ -e $marker ]]; then return 0; fi
     username=$(jetpack config cyclecloud.config.username "") || fail
@@ -325,9 +326,8 @@ install_autoscaler() {
         jetpack download "$INSTALLER" --project gridengine ./ || fail
         tar -xzf "$INSTALLER" || fail
         cd cyclecloud-gridengine || fail
-        INSTALLDIR=/opt/cycle/gridengine
-        mkdir -p "$INSTALLDIR/venv" || fail
-        ./install.sh --install-python3 --venv "$INSTALLDIR/venv" || fail
+        mkdir -p "$INSTALL_DIR/venv" || fail
+        ./install.sh --install-python3 --venv "$INSTALL_DIR/venv" || fail
         ./generate_autoscale_json.sh   --cluster-name "$CLUSTER_NAME" \
                                        --username "$username" \
                                        --url "$url" \
@@ -337,7 +337,7 @@ install_autoscaler() {
     )
 }
 
-mkdir -p "$BOOTSTRAP/gridengine" /opt/cycle/gridengine "$STATE_DIR" || fail
+mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$STATE_DIR" || fail
 create_admin 
 
 mkdir -p "$SGE_ROOT" || fail
