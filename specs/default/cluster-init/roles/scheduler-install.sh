@@ -117,10 +117,7 @@ configure_complexes() {
                     chown root:root "$SGE_ROOT/conf/complex_$name" || fail
                     chmod 0755 "$SGE_ROOT/conf/complex_$name" || fail
                 fi
-                if [[ ! -e "$GUARD_DIR/gridengine.setcomplex.$name.done" ]]; then
-                    qconf -Ace "$SGE_ROOT/conf/complex_$name" || fail
-                    touch "$GUARD_DIR/gridengine.setcomplex.$name.done" || fail
-                fi
+                apply_once "gridengine.setcomplex.$name.done" qconf -Ace "$SGE_ROOT/conf/complex_$name"
             done
         else
             qconf -sc 2>&1 | grep -vE '^slot_type|^onsched|^placement_group|^exclusive|^nodearray' > "$SGE_ROOT/conf/complexes_install" || fail
