@@ -48,7 +48,6 @@ install_qmaster() {
 
 configure_services() {
     render_service_units
-    systemctl daemon-reload || fail
     systemctl enable sgeexecd.service || fail
     if ps aux | grep sge_qmaster | grep -v grep | grep qmaster > /dev/null; then
         "$SGE_ROOT/$SGE_CELL/common/sgemaster" stop || fail
