@@ -1,5 +1,4 @@
 #!/bin/bash
-set -eo pipefail
 umask 0022
 
 source "${CYCLECLOUD_PROJECT_PATH}/default/files/utils.sh" || exit 1
