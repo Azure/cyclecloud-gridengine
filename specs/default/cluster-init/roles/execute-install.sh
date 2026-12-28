@@ -139,7 +139,6 @@ if [[ ! -e /etc/gridengineexecd.installed ]]; then
         cat $install_file >&2
         exit 1
     ) || exit $?
-    systemctl daemon-reload || fail
     systemctl enable sgeexecd.service || fail
 fi
 
