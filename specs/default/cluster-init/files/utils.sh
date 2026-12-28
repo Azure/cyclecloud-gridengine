@@ -72,9 +72,9 @@ print(sys.argv[2] if value is None or value is False else ",".join(value))
 apply_once() {
     local marker=$1
     shift
-    if [[ ! -e $STATE_DIR/$marker ]]; then
+    if [[ ! -e $GUARD_DIR/$marker ]]; then
         "$@" || fail
-        touch "$STATE_DIR/$marker" || fail
+        touch "$GUARD_DIR/$marker" || fail
     fi
 }
 

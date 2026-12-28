@@ -15,7 +15,7 @@ SLOT_TYPE=$(jetpack config gridengine.slot_type scheduler) || fail
 IGNORE_FQDN=$(jetpack config gridengine.ignore_fqdn true) || fail
 JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
 BOOTSTRAP=$(jetpack config cyclecloud.bootstrap "$JETPACK_HOME/system/bootstrap") || fail
-STATE_DIR=$(jetpack config cyclecloud.chefstate "$JETPACK_HOME/config/chefstate") || fail
+GUARD_DIR="$JETPACK_HOME/config/state"
 JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 SERVICE_STATUS_ROUTING_KEY=$(jetpack config cyclecloud.service_status.routing_key cyclecloud.service.status) || fail
 CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
@@ -72,7 +72,7 @@ wait_for_qmaster() {
 clear_old_hosts() {
     local CURRENT_HOST HOSTS HOST HOSTGROUPS HOSTGROUP
     local listing_error_file listing_error listing_status
-    [[ ! -e "$STATE_DIR/gridengine.clear.hosts" ]] || return 0
+    [[ ! -e "$GUARD_DIR/gridengine.clear.hosts" ]] || return 0
     CURRENT_HOST=$(hostname -s) || fail
     # Allow qconf -sel to report no execution hosts without failing because this is the case for a fresh cluster
     listing_error_file=$(mktemp) || fail
@@ -104,7 +104,7 @@ clear_old_hosts() {
         qconf -dh "$HOST" || fail
         rm -rf -- "$SGE_ROOT/$SGE_CELL/spool/$HOST" || fail
     done
-    touch "$STATE_DIR/gridengine.clear.hosts" || fail
+    touch "$GUARD_DIR/gridengine.clear.hosts" || fail
 }
 
 configure_complexes() {
@@ -118,9 +118,9 @@ configure_complexes() {
                     chown root:root "$SGE_ROOT/conf/complex_$name" || fail
                     chmod 0755 "$SGE_ROOT/conf/complex_$name" || fail
                 fi
-                if [[ ! -e "$STATE_DIR/gridengine.setcomplex.$name.done" ]]; then
+                if [[ ! -e "$GUARD_DIR/gridengine.setcomplex.$name.done" ]]; then
                     qconf -Ace "$SGE_ROOT/conf/complex_$name" || fail
-                    touch "$STATE_DIR/gridengine.setcomplex.$name.done" || fail
+                    touch "$GUARD_DIR/gridengine.setcomplex.$name.done" || fail
                 fi
             done
         else
@@ -186,12 +186,12 @@ configure_scheduler() {
         echo "-u *" > "$SGE_ROOT/$SGE_CELL/common/sge_qstat" || fail
     fi
 
-    if [[ ! -e $STATE_DIR/gridengine.sgesched.schedexecinst ]]; then
+    if [[ ! -e $GUARD_DIR/gridengine.sgesched.schedexecinst ]]; then
         if (
             cd "$SGE_ROOT" || fail
             ./inst_sge -x -noremote -auto "$SGE_ROOT/conf/$NODE_NAME.conf"
         ); then
-            touch "$STATE_DIR/gridengine.sgesched.schedexecinst" || fail 
+            touch "$GUARD_DIR/gridengine.sgesched.schedexecinst" || fail
         else
             if install_file=$(ls -t /tmp/install.* | grep -E 'install\.[0-9]+' | sed -n '1p') &&
                 [[ -e $install_file ]]; then
@@ -282,9 +282,9 @@ EOF
     # It shouldn't be a problem for this to be set every converge.
     qconf -Me "$SGE_ROOT/conf/exec" || fail
 
-    if [[ -f "$SGE_ROOT/SGESuspend.sh" && -f "$SGE_ROOT/SGETerm.sh" && -f "$SGE_ROOT/conf/gridengine.q" && ! -f "$STATE_DIR/gridengine.qcfg" ]]; then
+    if [[ -f "$SGE_ROOT/SGESuspend.sh" && -f "$SGE_ROOT/SGETerm.sh" && -f "$SGE_ROOT/conf/gridengine.q" && ! -f "$GUARD_DIR/gridengine.qcfg" ]]; then
         qconf -Rattr queue "$SGE_ROOT/conf/gridengine.q" all.q || fail
-        touch "$STATE_DIR/gridengine.qcfg" || fail
+        touch "$GUARD_DIR/gridengine.qcfg" || fail
     fi
 }
 
@@ -337,7 +337,7 @@ install_autoscaler() {
     )
 }
 
-mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$STATE_DIR" || fail
+mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$GUARD_DIR" || fail
 create_admin 
 
 mkdir -p "$SGE_ROOT" || fail
