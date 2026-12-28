@@ -1,20 +1,17 @@
 #!/bin/bash
 # The SGE Scheduler is a Scheduler and a Submitter
 set -eo pipefail
-
-# Match the Chef process default for directories and files without explicit modes.
 umask 0022
 
 source "${CYCLECLOUD_PROJECT_PATH}/default/files/utils.sh" || exit 1
 source "${CYCLECLOUD_PROJECT_PATH}/default/files/defaults.sh" || exit 1
 
-ASSETS="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine"
+GRIDENGINE_FILES="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine"
 TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
 INSTALLER=$(jetpack config gridengine.installer cyclecloud-gridengine-pkg-2.1.2.tar.gz) || fail
 IDLE_TIMEOUT=$(jetpack config gridengine.idle_timeout 300) || fail
 SLOT_TYPE=$(jetpack config gridengine.slot_type scheduler) || fail
 IGNORE_FQDN=$(jetpack config gridengine.ignore_fqdn true) || fail
-INSTALL_DIR=/opt/cycle/gridengine
 JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
 BOOTSTRAP=$(jetpack config cyclecloud.bootstrap "$JETPACK_HOME/system/bootstrap") || fail
 STATE_DIR=$(jetpack config cyclecloud.chefstate "$JETPACK_HOME/config/chefstate") || fail
@@ -116,7 +113,7 @@ configure_complexes() {
         if version_at_least "$GE_VERSION" 8.5; then
             for name in slot_type onsched placement_group exclusive nodearray; do
                 if [[ -d "$SGE_ROOT/conf" ]]; then
-                    cp "$ASSETS/conf/complex_$name" "$SGE_ROOT/conf/complex_$name" || fail
+                    cp "$GRIDENGINE_FILES/conf/complex_$name" "$SGE_ROOT/conf/complex_$name" || fail
                     chown root:root "$SGE_ROOT/conf/complex_$name" || fail
                     chmod 0755 "$SGE_ROOT/conf/complex_$name" || fail
                 fi
@@ -143,7 +140,7 @@ EOF
         fi
     elif [[ $GE_MAKE == sge ]]; then
         # OGS doesn't have qconf -Ace options
-        cp "$ASSETS/conf/complexes" "$SGE_ROOT/conf/complexes" || fail
+        cp "$GRIDENGINE_FILES/conf/complexes" "$SGE_ROOT/conf/complexes" || fail
         chown root:root "$SGE_ROOT/conf/complexes" || fail
         chmod 0755 "$SGE_ROOT/conf/complexes" || fail
         apply_once gridengine.setcomplexes.done qconf -Mc "$SGE_ROOT/conf/complexes"
@@ -220,14 +217,14 @@ license_oversubscription    NONE'; fi)" || fail
     mkdir -p "$SGE_ROOT/hooks/examples" || fail
     chown root:root "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
     chmod 0755 "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
-    for hook_source in "$ASSETS"/hooks/examples/*; do
+    for hook_source in "$GRIDENGINE_FILES"/hooks/examples/*; do
         hook_destination="$SGE_ROOT/hooks/examples/${hook_source##*/}"
         cp "$hook_source" "$hook_destination" || fail
         chown root:root "$hook_destination" || fail
         chmod 0644 "$hook_destination" || fail
     done
 
-    cp "$ASSETS/sbin/SGESuspend.sh" "$ASSETS/sbin/SGETerm.sh" "$SGE_ROOT/" || fail
+    cp "$GRIDENGINE_FILES/sbin/SGESuspend.sh" "$GRIDENGINE_FILES/sbin/SGETerm.sh" "$SGE_ROOT/" || fail
     chown root:root "$SGE_ROOT/SGESuspend.sh" "$SGE_ROOT/SGETerm.sh" || fail
     chmod 0755 "$SGE_ROOT/SGESuspend.sh" "$SGE_ROOT/SGETerm.sh" || fail
 
@@ -314,9 +311,9 @@ EOF
 install_autoscaler() {
     local marker="$BOOTSTRAP/gridenginevenv.installed" username url
     if [[ ! -e $BOOTSTRAP/gridengine/logging.conf ]]; then
-        cp "$ASSETS/conf/logging.conf" "$INSTALL_DIR/logging.conf" || fail
-        chown root:root "$INSTALL_DIR/logging.conf" || fail
-        chmod 0644 "$INSTALL_DIR/logging.conf" || fail
+        cp "$GRIDENGINE_FILES/conf/logging.conf" /opt/cycle/gridengine/logging.conf || fail
+        chown root:root /opt/cycle/gridengine/logging.conf || fail
+        chmod 0644 /opt/cycle/gridengine/logging.conf || fail
     fi
     if [[ -e $marker ]]; then return 0; fi
     username=$(jetpack config cyclecloud.config.username "") || fail
@@ -328,8 +325,9 @@ install_autoscaler() {
         jetpack download "$INSTALLER" --project gridengine ./ || fail
         tar -xzf "$INSTALLER" || fail
         cd cyclecloud-gridengine || fail
-        mkdir -p "$INSTALL_DIR/venv" || fail
-        ./install.sh --install-python3 --venv "$INSTALL_DIR/venv" || fail
+        INSTALLDIR=/opt/cycle/gridengine
+        mkdir -p "$INSTALLDIR/venv" || fail
+        ./install.sh --install-python3 --venv "$INSTALLDIR/venv" || fail
         ./generate_autoscale_json.sh   --cluster-name "$CLUSTER_NAME" \
                                        --username "$username" \
                                        --url "$url" \
@@ -339,7 +337,7 @@ install_autoscaler() {
     )
 }
 
-mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$STATE_DIR" || fail
+mkdir -p "$BOOTSTRAP/gridengine" /opt/cycle/gridengine "$STATE_DIR" || fail
 create_admin 
 
 mkdir -p "$SGE_ROOT" || fail

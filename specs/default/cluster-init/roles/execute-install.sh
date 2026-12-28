@@ -4,7 +4,7 @@ umask 0022
 source "${CYCLECLOUD_PROJECT_PATH}/default/files/utils.sh" || exit 1
 source "${CYCLECLOUD_PROJECT_PATH}/default/files/defaults.sh" || exit 1
 
-ASSETS="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine" #JELENA: idk if i like the name of this variable
+GRIDENGINE_FILES="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine"
 TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
 MANAGED_FS=$(jetpack config gridengine.managed_fs true) || fail
 SHARED_BIN=$(jetpack config gridengine.shared.bin true) || fail
@@ -73,9 +73,9 @@ fi
 render_service_units
 
 mkdir -p /etc/acpi/events || fail
-cp "$ASSETS/conf/preempted" /etc/acpi/events/preempted || fail
+cp "$GRIDENGINE_FILES/conf/preempted" /etc/acpi/events/preempted || fail
 chmod 0644 /etc/acpi/events/preempted || fail
-cp "$ASSETS/sbin/preempted.sh" /etc/acpi/preempted.sh || fail
+cp "$GRIDENGINE_FILES/sbin/preempted.sh" /etc/acpi/preempted.sh || fail
 chmod 0755 /etc/acpi/preempted.sh || fail
 
 # Store node conf file to local disk to avoid requiring shared filesystem
