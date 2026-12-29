@@ -6,15 +6,15 @@ source "${CYCLECLOUD_PROJECT_PATH}/default/files/defaults.sh" || exit 1
 
 GRIDENGINE_FILES="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine"
 TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
-MANAGED_FS=$(jetpack config gridengine.managed_fs true) || fail
-SHARED_BIN=$(jetpack config gridengine.shared.bin true) || fail
-SHARED_SPOOL=$(jetpack config gridengine.shared.spool true) || fail
+MANAGED_FS=$(jetpack config gridengine.managed_fs True) || fail
+SHARED_BIN=$(jetpack config gridengine.shared.bin True) || fail
+SHARED_SPOOL=$(jetpack config gridengine.shared.spool True) || fail
 COMPNODE_CONFIG="$JETPACK_HOME/system/chef/cache/compnode.conf"
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
 create_admin
 
-if [[ $MANAGED_FS == "true" ]]; then
+if [[ $MANAGED_FS == "True" ]]; then
     sched_mount=$(jetpack config cshared.client.defaults.sched.mountpoint /sched) || fail
     remote_sgeroot=${SGE_ROOT//\/sched/"$sched_mount"}
     root_base=${SGE_ROOT#/} # Remove leading /
@@ -23,13 +23,13 @@ if [[ $MANAGED_FS == "true" ]]; then
     mount_base=/${mount_base%%/*}
     if [[ $root_base == "$mount_base" ]]; then
         echo "gridengine nfs mounted at sge_root"
-        if [[ $SHARED_SPOOL != "true" ]]; then
+        if [[ $SHARED_SPOOL != "True" ]]; then
             echo "gridengine.root and cshared.client.defaults.sched.mountpoint coincide, ignoring gridengine.shared.spool = false" >&2
         fi
-        if [[ $SHARED_BIN != "true" ]]; then
+        if [[ $SHARED_BIN != "True" ]]; then
             echo "gridengine.root and cshared.client.defaults.sched.mountpoint coincide, ignoring gridengine.shared.bin = false" >&2
         fi
-    elif [[ $SHARED_BIN == "true" && $SHARED_SPOOL == "true" ]]; then # all shared, link root dirs
+    elif [[ $SHARED_BIN == "True" && $SHARED_SPOOL == "True" ]]; then # all shared, link root dirs
         ln -sfnT "$mount_base" "$root_base" || fail
     else # selective links
         echo "Gridengine selectively link shared dirs in sge_root"
@@ -45,14 +45,14 @@ if [[ $MANAGED_FS == "true" ]]; then
         for script in install_execd install_qmaster inst_sge SGESuspend.sh SGETerm.sh; do
             ln -sfnT "$remote_sgeroot/$script" "$SGE_ROOT/$script" || fail
         done
-        if [[ $SHARED_BIN == "true" ]]; then # meaning #not shared_
+        if [[ $SHARED_BIN == "True" ]]; then # meaning #not shared_
             echo "Gridengine shared binaries, linking binaries to shared"
             ln -sfnT "$remote_sgeroot/bin" "$SGE_ROOT/bin" || fail
             ln -sfnT "$remote_sgeroot/utilbin" "$SGE_ROOT/utilbin" || fail
             mkdir -p "$SGE_ROOT/default/spool" || fail
             chown "$ADMIN_USER:$ADMIN_GROUP" "$SGE_ROOT/default/spool" || fail
             chmod 0755 "$SGE_ROOT/default/spool" || fail
-        elif [[ $SHARED_SPOOL == "true" ]]; then
+        elif [[ $SHARED_SPOOL == "True" ]]; then
             echo "Gridengine shared spool, linking spool to shared"
             ln -sfnT "$remote_sgeroot/default/spool" "$SGE_ROOT/default/spool" || fail
         fi
@@ -61,7 +61,7 @@ fi
 
 link_settings default
 
-if [[ $SHARED_BIN != "true" ]]; then
+if [[ $SHARED_BIN != "True" ]]; then
     mkdir -p "$SGE_ROOT" || fail
     chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
     chmod 0755 "$SGE_ROOT" || fail

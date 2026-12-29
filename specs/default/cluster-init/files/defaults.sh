@@ -9,7 +9,7 @@ GE_VERSION=$(jetpack config gridengine.version 2011.11) || fail
 SGE_ROOT=$(jetpack config gridengine.root /sched/sge/sge-2011.11) || fail
 SGE_CELL=$(jetpack config gridengine.cell default) || fail
 PACKAGE_EXTENSION=$(jetpack config gridengine.package_extension tar.gz) || fail
-EXTERNAL_DOWNLOAD=$(jetpack config gridengine.use_external_download false) || fail
+EXTERNAL_DOWNLOAD=$(jetpack config gridengine.use_external_download False) || fail
 REMOTE_PREFIX=$(jetpack config gridengine.remote_prefix "") || fail
 
 QMASTER_PORT=$(jetpack config gridengine.sge_qmaster_port 537) || fail
