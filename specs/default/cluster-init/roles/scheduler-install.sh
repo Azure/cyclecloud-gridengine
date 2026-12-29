@@ -245,8 +245,7 @@ master_forks_slaves    FALSE'; fi)" \
             "PER_PE_TASK_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.6.0; then echo '
 per_pe_task_prolog     NONE
 per_pe_task_epilog     NONE'; fi)" || fail
-        current=$(qconf -spl) || fail
-        if ! grep -q "$name" <<< "$current"; then
+        if ! qconf -spl | grep "$name" > /dev/null; then
             qconf -Ap "$SGE_ROOT/conf/$name" || fail
         fi
     done
