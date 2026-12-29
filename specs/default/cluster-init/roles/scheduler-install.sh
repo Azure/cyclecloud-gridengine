@@ -60,7 +60,7 @@ wait_for_qmaster() {
     local attempt status
     for attempt in {1..10}; do
         if status=$(qconf -sconf 2>&1); then return 0; fi
-        printf 'Waiting for qmaster (attempt %s/10).\n' "$attempt" >&2
+        echo "Waiting for qmaster (attempt $attempt/10)." >&2
         sleep 3 || fail
     done
     printf '%s\n' "$status" >&2
