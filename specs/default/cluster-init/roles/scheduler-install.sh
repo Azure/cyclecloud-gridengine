@@ -79,10 +79,10 @@ clear_old_hosts() {
         listing_status=$?
     fi
     listing_error=$(cat "$listing_error_file") || {
-        rm -f -- "$listing_error_file"
+        rm -f "$listing_error_file"
         fail
     }
-    rm -f -- "$listing_error_file" || fail
+    rm -f "$listing_error_file" || fail
     if [[ -n $listing_error ]]; then printf '%s\n' "$listing_error" >&2; fi
     if [[ $listing_status != 0 ]]; then
         [[ $listing_status == 1 && -z $HOSTS &&
@@ -99,7 +99,7 @@ clear_old_hosts() {
         qconf -de "$HOST" || fail
         qconf -ds "$HOST" || fail
         qconf -dh "$HOST" || fail
-        rm -rf -- "$SGE_ROOT/$SGE_CELL/spool/$HOST" || fail
+        rm -rf "$SGE_ROOT/$SGE_CELL/spool/$HOST" || fail
     done
     touch "$GUARD_DIR/gridengine.clear.hosts" || fail
 }
@@ -315,7 +315,7 @@ install_autoscaler() {
     (
         set -x
         cd "$BOOTSTRAP" || fail
-        rm -f -- "$INSTALLER" || fail
+        rm -f "$INSTALLER" || fail
         jetpack download "$INSTALLER" --project gridengine ./ || fail
         tar -xzf "$INSTALLER" || fail
         cd cyclecloud-gridengine || fail
