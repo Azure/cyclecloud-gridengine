@@ -41,9 +41,9 @@ install_binaries() {
     local archive remote_prefix
     if [[ $GE_MAKE == sge ]]; then extension=tgz; architecture=64; binary_dir=linux-x64; fi
     for archive in "$GE_MAKE-$GE_VERSION-$architecture.$extension" "$GE_MAKE-$GE_VERSION-common.$extension"; do
+        mkdir -p "$JETPACK_DOWNLOADS" || fail
         if [[ $GE_MAKE == ge* && $GE_VERSION == *demo && $EXTERNAL_DOWNLOAD == "true" ]]; then
             #JELENA: look into if we still want to support the demo version; this might not work rn; might want to just do the jetpack download
-            mkdir -p "$JETPACK_DOWNLOADS" || fail
             remote_prefix=$(printf '%s' "$REMOTE_PREFIX" | base64 --decode) || fail
             curl --fail --location --output "$JETPACK_DOWNLOADS/$archive" "$remote_prefix$archive" || fail
         else

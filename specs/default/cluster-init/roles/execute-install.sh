@@ -9,9 +9,7 @@ TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
 MANAGED_FS=$(jetpack config gridengine.managed_fs true) || fail
 SHARED_BIN=$(jetpack config gridengine.shared.bin true) || fail
 SHARED_SPOOL=$(jetpack config gridengine.shared.spool true) || fail
-JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
 COMPNODE_CONFIG="$JETPACK_HOME/system/chef/cache/compnode.conf"
-JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 EXECUTE_HOSTNAME=$(jetpack props get vm.hostname) || fail
 
 create_admin

@@ -13,10 +13,8 @@ INSTALLER=$(jetpack config gridengine.installer cyclecloud-gridengine-pkg-2.1.2.
 IDLE_TIMEOUT=$(jetpack config gridengine.idle_timeout 300) || fail
 SLOT_TYPE=$(jetpack config gridengine.slot_type scheduler) || fail
 IGNORE_FQDN=$(jetpack config gridengine.ignore_fqdn true) || fail
-JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
 BOOTSTRAP=$(jetpack config cyclecloud.bootstrap "$JETPACK_HOME/system/bootstrap") || fail
 GUARD_DIR="$JETPACK_HOME/config/state"
-JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 SERVICE_STATUS_ROUTING_KEY=$(jetpack config cyclecloud.service_status.routing_key cyclecloud.service.status) || fail
 CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
 NODE_NAME=$(jetpack props get vm.fqdn "") || fail
@@ -340,7 +338,6 @@ mkdir -p "$SGE_ROOT" || fail
 chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
 chmod 0755 "$SGE_ROOT" || fail
 
-mkdir -p "$JETPACK_DOWNLOADS" || fail
 install_binaries #JELENA iffy about this one still
 mkdir -p "$SGE_ROOT/conf" || fail
 chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT/conf" || fail

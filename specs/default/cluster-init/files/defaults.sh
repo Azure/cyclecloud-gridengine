@@ -1,6 +1,8 @@
 #!/bin/bash
 
 JETPACK_PYTHON="${CYCLECLOUD_HOME}/system/embedded/bin/python"
+JETPACK_HOME=$(jetpack config cyclecloud.home /opt/cycle/jetpack) || fail
+JETPACK_DOWNLOADS=$(jetpack config jetpack.downloads "$JETPACK_HOME/system/chef/cache/jetpack/downloads") || fail
 
 GE_MAKE=$(jetpack config gridengine.make sge) || fail
 GE_VERSION=$(jetpack config gridengine.version 2011.11) || fail
