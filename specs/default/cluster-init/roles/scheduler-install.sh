@@ -30,7 +30,7 @@ install_qmaster() {
         "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
         "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
         "NODE_NAME=$NODE_NAME" "IGNORE_FQDN=$IGNORE_FQDN" \
-        "ADMIN_MAIL=$ADMIN_MAIL" "SHADOW_HOST=$SHADOW_HOST" \
+        "ADMIN_MAIL=$ADMIN_MAIL" \
         "SGE_ENABLE_ST_LINE=$(if [[ $GE_VERSION != 8* ]]; then echo 'SGE_ENABLE_ST="true"'; fi)" \
         "DB_SPOOLING_SERVER_LINE=$(if [[ $GE_VERSION != 8.1* ]]; then echo 'DB_SPOOLING_SERVER="none"'; fi)" || fail
     if [[ ! -e "$SGE_ROOT/$SGE_CELL" ]]; then
@@ -145,7 +145,7 @@ EOF
 write_scheduler_configs() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/global" root root "$TEMPLATES/global.template" 755 \
-        "EXECD_SPOOL=$EXECD_SPOOL" "MAIL_ROOT=/bin" "GID_RANGE=$GID_RANGE" || fail
+        "SGE_ROOT=$SGE_ROOT" "MAIL_ROOT=/bin" || fail
     # Optional blocks start with a newline so omitted settings leave no blank lines.
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/sched" root root "$TEMPLATES/sched.template" 755 \

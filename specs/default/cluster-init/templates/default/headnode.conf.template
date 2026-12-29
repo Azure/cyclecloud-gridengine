@@ -194,7 +194,7 @@ SCHEDD_CONF="1"
 # to the qmaster spool directory
 # If you want to setup a shadow host, you must enter the servername
 # (mandatory for shadowhost installation)
-SHADOW_HOST="{SHADOW_HOST}"
+SHADOW_HOST=""
 
 # Remove this execution hosts in automatic mode
 # (mandatory for unistallation of execution hosts)

@@ -1,5 +1,5 @@
 #global:
-execd_spool_dir              {EXECD_SPOOL}
+execd_spool_dir              {SGE_ROOT}/default/spool
 mailer                       {MAIL_ROOT}/mail
 xterm                        /usr/bin/X11/xterm
 load_sensor                  none
@@ -29,7 +29,7 @@ execd_params                 none
 reporting_params             accounting=true reporting=false \
                              flush_time=00:00:15 joblog=false sharelog=00:00:00
 finished_jobs                100
-gid_range                    {GID_RANGE}
+gid_range                    20000-20100
 qlogin_command               /usr/bin/ssh -X
 qlogin_daemon                /usr/sbin/sshd -i
 rlogin_command               /usr/bin/ssh -X
