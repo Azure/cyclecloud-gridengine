@@ -17,26 +17,26 @@ BOOTSTRAP=$(jetpack config cyclecloud.bootstrap "$JETPACK_HOME/system/bootstrap"
 GUARD_DIR="$JETPACK_HOME/config/state"
 SERVICE_STATUS_ROUTING_KEY=$(jetpack config cyclecloud.service_status.routing_key cyclecloud.service.status) || fail
 CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
-NODE_NAME=$(jetpack props get vm.fqdn "") || fail
+SCHEDULER_HOSTNAME=$(jetpack props get vm.hostname) || fail
 JETPACK_VERSION=$(jetpack --version) || fail
 RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes slots,slot_type,nodearray,m_mem_free,exclusive) || fail
 
 install_qmaster() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
-        "$SGE_ROOT/conf/$NODE_NAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \
+        "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \
         "$TEMPLATES/headnode.conf.template" 644 \
         "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
         "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
         "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
         "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
-        "NODE_NAME=$NODE_NAME" "IGNORE_FQDN=$IGNORE_FQDN" \
+        "NODE_NAME=$SCHEDULER_HOSTNAME" "IGNORE_FQDN=$IGNORE_FQDN" \
         "ADMIN_MAIL=$ADMIN_MAIL" \
         "SGE_ENABLE_ST_LINE=$(if [[ $GE_VERSION != 8* ]]; then echo 'SGE_ENABLE_ST="true"'; fi)" \
         "DB_SPOOLING_SERVER_LINE=$(if [[ $GE_VERSION != 8.1* ]]; then echo 'DB_SPOOLING_SERVER="none"'; fi)" || fail
     if [[ ! -e "$SGE_ROOT/$SGE_CELL" ]]; then
         (
             cd "$SGE_ROOT" || fail
-            ./inst_sge -m -auto "$SGE_ROOT/conf/$NODE_NAME.conf" || fail
+            ./inst_sge -m -auto "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf" || fail
         )
     fi
 
@@ -183,7 +183,7 @@ configure_scheduler() {
     if [[ ! -e $GUARD_DIR/gridengine.sgesched.schedexecinst ]]; then
         if (
             cd "$SGE_ROOT" || fail
-            ./inst_sge -x -noremote -auto "$SGE_ROOT/conf/$NODE_NAME.conf"
+            ./inst_sge -x -noremote -auto "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf"
         ); then
             touch "$GUARD_DIR/gridengine.sgesched.schedexecinst" || fail
         else
@@ -200,14 +200,14 @@ configure_scheduler() {
 
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/exec" root root "$TEMPLATES/exec.template" 755 \
-        "NODE_NAME=$NODE_NAME" "SLOT_TYPE=$SLOT_TYPE" \
+        "HOSTNAME=$SCHEDULER_HOSTNAME" "SLOT_TYPE=$SLOT_TYPE" \
         "LICENSE_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.3.0; then echo '
 license_constraints         NONE
 license_oversubscription    NONE'; fi)" || fail
 
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/gridengine.q" root root "$TEMPLATES/gridengine.q.template" 755 \
-        "SGE_ROOT=$SGE_ROOT" "NODE_NAME=$NODE_NAME" || fail
+        "SGE_ROOT=$SGE_ROOT" "SCHEDULER=$SCHEDULER_HOSTNAME" || fail
 
     mkdir -p "$SGE_ROOT/hooks/examples" || fail
     chown root:root "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
@@ -255,7 +255,7 @@ per_pe_task_epilog     NONE'; fi)" || fail
         if ! grep -Fxq "@$name" <<< "$current"; then
             cat > "$SGE_ROOT/conf/$name" <<EOF || fail
 group_name @$name
-hostlist $NODE_NAME
+hostlist $SCHEDULER_HOSTNAME
 EOF
             chown root:root "$SGE_ROOT/conf/$name" || fail
             chmod 0644 "$SGE_ROOT/conf/$name" || fail

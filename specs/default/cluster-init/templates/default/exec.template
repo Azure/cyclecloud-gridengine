@@ -1,4 +1,4 @@
-hostname                    {NODE_NAME}
+hostname                    {HOSTNAME}
 load_scaling                NONE
 complex_values              onsched=1,exclusive=true,slot_type={SLOT_TYPE},placement_group=default
 user_lists                  NONE
