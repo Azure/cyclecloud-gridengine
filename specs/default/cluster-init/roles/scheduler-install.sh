@@ -146,7 +146,7 @@ write_scheduler_configs() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/global" root root "$TEMPLATES/global.template" 755 \
         "SGE_ROOT=$SGE_ROOT" "MAIL_ROOT=/bin" || fail
-    # Optional blocks start with a newline so omitted settings leave no blank lines.
+
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
         "$SGE_ROOT/conf/sched" root root "$TEMPLATES/sched.template" 755 \
         "BACKFILLING_SETTINGS=$(if [[ $GE_MAKE == ge ]]; then echo '

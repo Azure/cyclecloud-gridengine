@@ -135,5 +135,3 @@ if [[ ! -e /etc/gridengineexecd.installed ]]; then
     ) || exit $?
     systemctl enable sgeexecd.service || fail
 fi
-
-#JELENA: why do we even have a managed_fs variable? do we need it
