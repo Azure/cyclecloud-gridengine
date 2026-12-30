@@ -46,12 +46,26 @@ install_qmaster() {
 
 configure_services() {
     render_service_units
+    # Remove any hosts from previous runs
+    if [[ ! -e "$GUARD_DIR/gridengine.clear.hosts" ]]; then
+        (
+            for HOST in `ls -1 $SGE_ROOT/$SGE_CELL/spool/ | grep -v qmaster`; do
+              . /etc/cluster-setup.sh
+              qmod -d *@${HOST}
+              qconf -dattr hostgroup hostlist ${HOST} @allhosts
+              qconf -de ${HOST}
+              qconf -ds ${HOST}
+              qconf -dh ${HOST}
+              rm -rf $SGE_ROOT/$SGE_CELL/spool/${HOST};
+            done && touch $GUARD_DIR/gridengine.clear.hosts
+        )
+    fi
+
     systemctl enable sgeexecd.service || fail
     if ps aux | grep sge_qmaster | grep -v grep | grep qmaster > /dev/null; then
         "$SGE_ROOT/$SGE_CELL/common/sgemaster" stop || fail
     fi
-    systemctl enable sgemasterd.service || fail
-    systemctl start sgemasterd.service || fail
+    systemctl enable --now sgemasterd.service || fail
 }
 
 wait_for_qmaster() {
@@ -63,45 +77,6 @@ wait_for_qmaster() {
     done
     printf '%s\n' "$status" >&2
     fail "Qmaster did not become ready"
-}
-
-# Remove any hosts from previous runs
-clear_old_hosts() {
-    local CURRENT_HOST HOSTS HOST HOSTGROUPS HOSTGROUP
-    local listing_error_file listing_error listing_status
-    [[ ! -e "$GUARD_DIR/gridengine.clear.hosts" ]] || return 0
-    CURRENT_HOST=$(hostname -s) || fail
-    # Allow qconf -sel to report no execution hosts without failing because this is the case for a fresh cluster
-    listing_error_file=$(mktemp) || fail
-    if HOSTS=$(LC_ALL=C qconf -sel 2>"$listing_error_file"); then
-        listing_status=0
-    else
-        listing_status=$?
-    fi
-    listing_error=$(cat "$listing_error_file") || {
-        rm -f "$listing_error_file"
-        fail
-    }
-    rm -f "$listing_error_file" || fail
-    if [[ -n $listing_error ]]; then printf '%s\n' "$listing_error" >&2; fi
-    if [[ $listing_status != 0 ]]; then
-        [[ $listing_status == 1 && -z $HOSTS &&
-            $listing_error == "no execution host defined" ]] || fail
-    fi
-    for HOST in $HOSTS; do
-        [[ ${HOST%%.*} != "$CURRENT_HOST" ]] || continue
-        qmod -d "*@$HOST" || fail
-        HOSTGROUPS=$(qconf -shgrpl) || fail
-        for HOSTGROUP in $HOSTGROUPS; do
-            qconf -dattr hostgroup hostlist "$HOST" "$HOSTGROUP" || fail
-        done
-        qconf -purge queue slots "all.q@$HOST" || fail
-        qconf -de "$HOST" || fail
-        qconf -ds "$HOST" || fail
-        qconf -dh "$HOST" || fail
-        rm -rf "$SGE_ROOT/$SGE_CELL/spool/$HOST" || fail
-    done
-    touch "$GUARD_DIR/gridengine.clear.hosts" || fail
 }
 
 configure_complexes() {
@@ -347,7 +322,6 @@ write_scheduler_configs
 configure_services
 . /etc/cluster-setup.sh || fail 
 wait_for_qmaster #JELENA: this can probably be corrected idk if i like the prints, but good enough for now
-clear_old_hosts
 configure_scheduler 
 configure_monitoring
 install_autoscaler
