@@ -290,7 +290,7 @@ configure_monitoring() {
 {
   "system": "gridengine",
   "cluster_name": "$CLUSTER_NAME",
-  "hostname": "$NODE_NAME",
+  "hostname": "",
   "ports": {"ssh": 22},
   "cellname": "$SGE_CELL",
   "gridengineroot": "$SGE_ROOT"
