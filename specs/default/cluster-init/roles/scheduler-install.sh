@@ -23,7 +23,7 @@ RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes slots,slot_type,n
 
 install_qmaster() {
     "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
-        "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf" "$ADMIN_USER" "$ADMIN_GROUP" \
+        "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf" root root \
         "$TEMPLATES/headnode.conf.template" 644 \
         "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
         "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
