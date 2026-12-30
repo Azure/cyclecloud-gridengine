@@ -148,7 +148,7 @@ ruby_block "gridengine exec #{node[:cyclecloud][:instance][:hostname]} authorize
   end
   retries 2
   retry_delay 30
-  notifies :run, "bash[install_gridengine_execd]", :delayed # this runs install_gridengine_execd after this finishes
+  notifies :run, "bash[install_gridengine_execd]", :delayed # Runs at the end of the Chef run, after cluster_init.
 end
 
 # this starts the sge_execd process as well - also requires host to be authorized 
