@@ -68,17 +68,6 @@ configure_services() {
     systemctl enable --now sgemasterd.service || fail
 }
 
-wait_for_qmaster() {
-    local attempt status
-    for attempt in {1..10}; do
-        if status=$(qconf -sconf 2>&1); then return 0; fi
-        echo "Waiting for qmaster (attempt $attempt/10)." >&2
-        sleep 3 || fail
-    done
-    printf '%s\n' "$status" >&2
-    fail "Qmaster did not become ready"
-}
-
 configure_complexes() {
     local name
     if [[ $GE_MAKE == ge ]]; then
@@ -321,7 +310,6 @@ install_qmaster
 write_scheduler_configs
 configure_services
 . /etc/cluster-setup.sh || fail 
-wait_for_qmaster #JELENA: this can probably be corrected idk if i like the prints, but good enough for now
 configure_scheduler 
 configure_monitoring
 install_autoscaler
