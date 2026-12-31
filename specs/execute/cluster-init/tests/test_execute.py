@@ -8,7 +8,7 @@ class TestSimple(unittest.TestCase):
         self.userhome = "/shared/home/cluster.user"
 
     def test_execute_nfs_mounts_present(self):
-        output = subprocess.check_output(['mount', '-l', '-t', 'nfs'])
+        output = subprocess.check_output(['mount', '-l', '-t', 'nfs4']).decode()
         self.assertTrue('/shared type nfs' in output, 'NFS mount for /shared missing')
         self.assertTrue('/sched type nfs' in output, 'NFS mount for /sched missing')
 

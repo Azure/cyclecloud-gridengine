@@ -4,6 +4,7 @@ import os
 import helper
 import logging
 import jetpack
+from jetpack import props
 
 jetpack.util.setup_logging()
 
@@ -16,7 +17,7 @@ STATUS_NOTREADY = 'notready'
 STATUS_SUCCESS = 'success'
 STATUS_FAILURE = 'failure'
 
-CLUSTER_USER = jetpack.config.get("cyclecloud.cluster.user.name")
+CLUSTER_USER = props.get("cyclecloud.owner")
 
 
 def readfile_if_exist(filename):
