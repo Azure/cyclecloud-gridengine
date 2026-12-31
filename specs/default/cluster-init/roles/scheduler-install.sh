@@ -1,0 +1,315 @@
+#!/bin/bash
+# The SGE Scheduler is a Scheduler and a Submitter
+set -eo pipefail
+umask 0022
+
+source "${CYCLECLOUD_PROJECT_PATH}/default/files/utils.sh" || exit 1
+source "${CYCLECLOUD_PROJECT_PATH}/default/files/defaults.sh" || fail
+
+GRIDENGINE_FILES="$CYCLECLOUD_PROJECT_PATH/default/files/gridengine"
+TEMPLATES="$CYCLECLOUD_PROJECT_PATH/default/templates/default"
+INSTALL_DIR=/opt/cycle/gridengine
+INSTALLER=$(jetpack config gridengine.installer cyclecloud-gridengine-pkg-2.1.2.tar.gz) || fail
+IDLE_TIMEOUT=$(jetpack config gridengine.idle_timeout 300) || fail
+SLOT_TYPE=$(jetpack config gridengine.slot_type scheduler) || fail
+IGNORE_FQDN=$(jetpack config gridengine.ignore_fqdn True) || fail
+BOOTSTRAP=$(jetpack config cyclecloud.bootstrap "$JETPACK_HOME/system/bootstrap") || fail
+GUARD_DIR="$JETPACK_HOME/config/state"
+SERVICE_STATUS_ROUTING_KEY=$(jetpack config cyclecloud.service_status.routing_key cyclecloud.service.status) || fail
+CLUSTER_NAME=$(jetpack config cyclecloud.cluster.name "") || fail
+SCHEDULER_HOSTNAME=$(jetpack props get vm.hostname) || fail
+JETPACK_VERSION=$(jetpack --version) || fail
+RELEVANT_COMPLEXES=$(config_list gridengine.relevant_complexes slots,slot_type,nodearray,m_mem_free,exclusive) || fail
+
+install_qmaster() {
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf" root root \
+        "$TEMPLATES/headnode.conf.template" 644 \
+        "SGE_ROOT=$SGE_ROOT" "QMASTER_PORT=$QMASTER_PORT" "EXECD_PORT=$EXECD_PORT" \
+        "GE_CLUSTER=$GE_CLUSTER" "SGE_CELL=$SGE_CELL" "ADMIN_USER=$ADMIN_USER" \
+        "QMASTER_SPOOL=$QMASTER_SPOOL" "EXECD_SPOOL=$EXECD_SPOOL" \
+        "GID_RANGE=$GID_RANGE" "SPOOLING_METHOD=$SPOOLING_METHOD" \
+        "NODE_NAME=$SCHEDULER_HOSTNAME" "IGNORE_FQDN=$IGNORE_FQDN" \
+        "ADMIN_MAIL=$ADMIN_MAIL" \
+        "SGE_ENABLE_ST_LINE=$(if [[ $GE_VERSION != 8* ]]; then echo 'SGE_ENABLE_ST="true"'; fi)" \
+        "DB_SPOOLING_SERVER_LINE=$(if [[ $GE_VERSION != 8.1* ]]; then echo 'DB_SPOOLING_SERVER="none"'; fi)" || fail
+    if [[ ! -e "$SGE_ROOT/$SGE_CELL" ]]; then
+        (
+            cd "$SGE_ROOT" || fail
+            ./inst_sge -m -auto "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf" || fail
+        )
+    fi
+
+    link_settings "$SGE_CELL"
+    hostname -f > "$SGE_ROOT/$SGE_CELL/common/act_qmaster" || fail
+}
+
+configure_services() {
+    render_service_units
+    # Remove any hosts from previous runs
+    if [[ ! -e "$GUARD_DIR/gridengine.clear.hosts" ]]; then
+        (
+            for HOST in `ls -1 $SGE_ROOT/$SGE_CELL/spool/ | grep -v qmaster`; do
+              . /etc/cluster-setup.sh
+              qmod -d *@${HOST}
+              qconf -dattr hostgroup hostlist ${HOST} @allhosts
+              qconf -de ${HOST}
+              qconf -ds ${HOST}
+              qconf -dh ${HOST}
+              rm -rf $SGE_ROOT/$SGE_CELL/spool/${HOST};
+            done && touch $GUARD_DIR/gridengine.clear.hosts
+        )
+    fi
+
+    systemctl enable sgeexecd.service || fail
+    if ps aux | grep sge_qmaster | grep -v grep | grep qmaster > /dev/null; then
+        "$SGE_ROOT/$SGE_CELL/common/sgemaster" stop || fail
+    fi
+    systemctl enable --now sgemasterd.service || fail
+}
+
+configure_complexes() {
+    local name
+    if [[ $GE_MAKE == ge ]]; then
+        # UGE can change complexes between releases
+        if version_at_least "$GE_VERSION" 8.5; then
+            for name in slot_type onsched placement_group exclusive nodearray; do
+                if [[ -d "$SGE_ROOT/conf" ]]; then
+                    cp "$GRIDENGINE_FILES/conf/complex_$name" "$SGE_ROOT/conf/complex_$name" || fail
+                    chown root:root "$SGE_ROOT/conf/complex_$name" || fail
+                    chmod 0755 "$SGE_ROOT/conf/complex_$name" || fail
+                fi
+                apply_once "gridengine.setcomplex.$name.done" qconf -Ace "$SGE_ROOT/conf/complex_$name"
+            done
+        else
+            qconf -sc 2>&1 | grep -vE '^slot_type|^onsched|^placement_group|^exclusive|^nodearray' > "$SGE_ROOT/conf/complexes_install" || fail
+            cat >> "$SGE_ROOT/conf/complexes_install" <<EOF || fail
+nodearray               nodearray     RESTRING    ==      YES         NO         NONE     0       NO
+slot_type               slot_type     RESTRING    ==      YES         NO         NONE     0       NO
+exclusive               exclusive     BOOL        EXCL    YES         YES        0        1000    NO
+placement_group         group         RESTRING    ==      YES         NO         NONE     0       NO
+onsched                 os            BOOL        ==      YES         NO         0        0       NO
+EOF
+            qconf -Mc "$SGE_ROOT/conf/complexes_install" || test 1
+            qconf -sc | grep slot_type > /dev/null || fail
+            qconf -sc | grep onsched > /dev/null || fail
+            qconf -sc | grep placement_group > /dev/null || fail
+            qconf -sc | grep exclusive > /dev/null || fail
+            qconf -sc | grep nodearray > /dev/null || fail
+        fi
+    elif [[ $GE_MAKE == sge ]]; then
+        # OGS doesn't have qconf -Ace options
+        cp "$GRIDENGINE_FILES/conf/complexes" "$SGE_ROOT/conf/complexes" || fail
+        chown root:root "$SGE_ROOT/conf/complexes" || fail
+        chmod 0755 "$SGE_ROOT/conf/complexes" || fail
+        apply_once gridengine.setcomplexes.done qconf -Mc "$SGE_ROOT/conf/complexes"
+    fi
+}
+
+write_scheduler_configs() {
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/global" root root "$TEMPLATES/global.template" 755 \
+        "SGE_ROOT=$SGE_ROOT" "MAIL_ROOT=/bin" || fail
+
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/sched" root root "$TEMPLATES/sched.template" 755 \
+        "BACKFILLING_SETTINGS=$(if [[ $GE_MAKE == ge ]]; then echo '
+backfilling                       OFF
+fair_urgency_list                 NONE'; fi)" \
+        "PREEMPTION_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.3.0; then echo '
+prioritize_preemptees             FALSE
+preemptees_keep_resources         FALSE
+max_preemptees                    0
+preemption_distance               00:15:00
+preemption_priority_adjustments   NONE'; fi)" \
+        "LOAD_SORT_SETTINGS=$(if { [[ $GE_MAKE == ge ]] && version_at_least 8.6.0 "$GE_VERSION"; } || [[ $GE_MAKE == sge ]]; then echo '
+load_formula                      np_load_avg
+queue_sort_method                 load'; fi)" \
+        "HOST_SORT_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.6.0; then echo '
+host_sort_formula                 np_load_avg
+weight_host_affinity              0.000000
+weight_host_sort                  1.000000
+weight_queue_affinity             0.000000
+weight_queue_host_sort            1.000000
+weight_queue_seqno                0.000000'; fi)" || fail
+}
+
+configure_scheduler() {
+    local name current install_file hook_source hook_destination
+
+    apply_once gridengine.global.set qconf -Mconf "$SGE_ROOT/conf/global"
+    apply_once gridengine.sched.set qconf -Msconf "$SGE_ROOT/conf/sched"
+
+    if [[ ! -e $SGE_ROOT/$SGE_CELL/common/sge_qstat ]]; then
+        echo "-u *" > "$SGE_ROOT/$SGE_CELL/common/sge_qstat" || fail
+    fi
+
+    if [[ ! -e $GUARD_DIR/gridengine.sgesched.schedexecinst ]]; then
+        if (
+            cd "$SGE_ROOT" || fail
+            ./inst_sge -x -noremote -auto "$SGE_ROOT/conf/$SCHEDULER_HOSTNAME.conf"
+        ); then
+            touch "$GUARD_DIR/gridengine.sgesched.schedexecinst" || fail
+        else
+            if install_file=$(ls -t /tmp/install.* | grep -E 'install\.[0-9]+' | sed -n '1p') &&
+                [[ -e $install_file ]]; then
+                echo "Here are the contents of $install_file" >&2
+                cat "$install_file" >&2 || fail
+            else
+                fail "There is no install log file"
+            fi
+            fail ""
+        fi
+    fi
+
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/exec" root root "$TEMPLATES/exec.template" 755 \
+        "HOSTNAME=$SCHEDULER_HOSTNAME" "SLOT_TYPE=$SLOT_TYPE" \
+        "LICENSE_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.3.0; then echo '
+license_constraints         NONE
+license_oversubscription    NONE'; fi)" || fail
+
+    "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+        "$SGE_ROOT/conf/gridengine.q" root root "$TEMPLATES/gridengine.q.template" 755 \
+        "SGE_ROOT=$SGE_ROOT" "SCHEDULER=$SCHEDULER_HOSTNAME" || fail
+
+    mkdir -p "$SGE_ROOT/hooks/examples" || fail
+    chown root:root "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
+    chmod 0755 "$SGE_ROOT/hooks" "$SGE_ROOT/hooks/examples" || fail
+    for hook_source in "$GRIDENGINE_FILES"/hooks/examples/*; do
+        hook_destination="$SGE_ROOT/hooks/examples/${hook_source##*/}"
+        cp "$hook_source" "$hook_destination" || fail
+        chown root:root "$hook_destination" || fail
+        chmod 0644 "$hook_destination" || fail
+    done
+
+    cp "$GRIDENGINE_FILES/sbin/SGESuspend.sh" "$GRIDENGINE_FILES/sbin/SGETerm.sh" "$SGE_ROOT/" || fail
+    chown root:root "$SGE_ROOT/SGESuspend.sh" "$SGE_ROOT/SGETerm.sh" || fail
+    chmod 0755 "$SGE_ROOT/SGESuspend.sh" "$SGE_ROOT/SGETerm.sh" || fail
+
+    
+    configure_complexes 
+
+    cat > "$SGE_ROOT/conf/pecfg" <<'EOF' || fail
+pe_list [@cyclehtc=make,smpslots],[@cyclempi=mpi,mpislots]
+hostlist @cyclehtc,@cyclempi
+EOF
+    chown root:root "$SGE_ROOT/conf/pecfg" || fail
+    chmod 0755 "$SGE_ROOT/conf/pecfg" || fail
+
+    for name in make mpi mpislots smpslots; do
+        "$JETPACK_PYTHON" "$CYCLECLOUD_PROJECT_PATH/default/files/installlib.py" \
+            "$SGE_ROOT/conf/$name" root root "$TEMPLATES/$name.template" 755 \
+            "SGE_ROOT=$SGE_ROOT" \
+            "QSORT_ARGS=$(if [[ $GE_VERSION == 8.1* ]]; then echo '
+qsort_args         NONE'; fi)" \
+            "FORK_SLAVES_SETTINGS=$(if [[ $GE_MAKE == ge ]]; then echo '
+daemon_forks_slaves    FALSE
+master_forks_slaves    FALSE'; fi)" \
+            "PER_PE_TASK_SETTINGS=$(if [[ $GE_MAKE == ge ]] && version_at_least "$GE_VERSION" 8.6.0; then echo '
+per_pe_task_prolog     NONE
+per_pe_task_epilog     NONE'; fi)" || fail
+        if ! qconf -spl | grep "$name" > /dev/null; then
+            qconf -Ap "$SGE_ROOT/conf/$name" || fail
+        fi
+    done
+
+    current=$(qconf -shgrpl) || fail
+    for name in cyclempi cyclehtc; do
+        if ! grep -Fxq "@$name" <<< "$current"; then
+            cat > "$SGE_ROOT/conf/$name" <<EOF || fail
+group_name @$name
+hostlist $SCHEDULER_HOSTNAME
+EOF
+            chown root:root "$SGE_ROOT/conf/$name" || fail
+            chmod 0644 "$SGE_ROOT/conf/$name" || fail
+            qconf -Ahgrp "$SGE_ROOT/conf/$name" || fail
+        fi
+    done
+
+    # Don't set the parallel environments for the all.q once we've already run this.
+    # To test, look for one of the PEs we add in the list of PEs associated with the queue.
+    current=$(qconf -sq all.q) || fail
+    if [[ $current != *mpislots* ]]; then
+        qconf -Rattr queue "$SGE_ROOT/conf/pecfg" all.q || fail
+    fi
+
+    
+    # Configure the qmaster to not run jobs unless the jobs themselves are configured to run on the qmaster host.
+    # It shouldn't be a problem for this to be set every converge.
+    qconf -Me "$SGE_ROOT/conf/exec" || fail
+
+    if [[ -f "$SGE_ROOT/SGESuspend.sh" && -f "$SGE_ROOT/SGETerm.sh" && -f "$SGE_ROOT/conf/gridengine.q" && ! -f "$GUARD_DIR/gridengine.qcfg" ]]; then
+        qconf -Rattr queue "$SGE_ROOT/conf/gridengine.q" all.q || fail
+        touch "$GUARD_DIR/gridengine.qcfg" || fail
+    fi
+}
+
+configure_monitoring() {
+    if version_at_least "$JETPACK_VERSION" 8.1; then return 0; fi
+    local monitoring_config="$JETPACK_HOME/config/service.d/gridengine.json"
+    if [[ ! -e $monitoring_config ]]; then
+        mkdir -p "$JETPACK_HOME/config/service.d" || fail
+        cat > "$monitoring_config" <<EOF || fail
+{
+  "system": "gridengine",
+  "cluster_name": "$CLUSTER_NAME",
+  "hostname": "",
+  "ports": {"ssh": 22},
+  "cellname": "$SGE_CELL",
+  "gridengineroot": "$SGE_ROOT"
+}
+EOF
+        chown root:root "$monitoring_config" || fail
+        chmod 0750 "$monitoring_config" || fail
+    fi
+    jetpack send -r "$SERVICE_STATUS_ROUTING_KEY.gridengine" -f "$monitoring_config" || fail
+}
+
+install_autoscaler() {
+    local marker="$BOOTSTRAP/gridenginevenv.installed" username url
+    if [[ ! -e $BOOTSTRAP/gridengine/logging.conf ]]; then
+        cp "$GRIDENGINE_FILES/conf/logging.conf" "$INSTALL_DIR/logging.conf" || fail
+        chown root:root "$INSTALL_DIR/logging.conf" || fail
+        chmod 0644 "$INSTALL_DIR/logging.conf" || fail
+    fi
+    if [[ -e $marker ]]; then return 0; fi
+    username=$(jetpack config cyclecloud.config.username "") || fail
+    url=$(jetpack config cyclecloud.config.web_server "") || fail
+    (
+        set -x
+        cd "$BOOTSTRAP" || fail
+        rm -f "$INSTALLER" || fail
+        jetpack download "$INSTALLER" --project gridengine ./ || fail
+        tar -xzf "$INSTALLER" || fail
+        cd cyclecloud-gridengine || fail
+        mkdir -p "$INSTALL_DIR/venv" || fail
+        ./install.sh --install-python3 --venv "$INSTALL_DIR/venv" || fail
+        ./generate_autoscale_json.sh   --cluster-name "$CLUSTER_NAME" \
+                                       --username "$username" \
+                                       --url "$url" \
+                                       --relevant-complexes "$RELEVANT_COMPLEXES" \
+                                       --idle-timeout "$IDLE_TIMEOUT" || fail
+        touch "$marker" || fail
+    )
+}
+
+mkdir -p "$BOOTSTRAP/gridengine" "$INSTALL_DIR" "$GUARD_DIR" || fail
+create_admin 
+
+mkdir -p "$SGE_ROOT" || fail
+chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT" || fail
+chmod 0755 "$SGE_ROOT" || fail
+
+install_binaries #JELENA iffy about this one still
+mkdir -p "$SGE_ROOT/conf" || fail
+chown "$ADMIN_UID:$ADMIN_USER_GID" "$SGE_ROOT/conf" || fail
+chmod 0755 "$SGE_ROOT/conf" || fail
+
+install_qmaster
+write_scheduler_configs
+configure_services
+. /etc/cluster-setup.sh || fail 
+configure_scheduler 
+configure_monitoring
+install_autoscaler
