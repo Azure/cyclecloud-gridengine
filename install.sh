@@ -61,7 +61,7 @@ PYTHON_EXE=$(which python3.8 || which python3.9 || which python3.10 || which pyt
 # if it does not exist, install it if the user requested it and then set PYTHON_EXE.
 if [ $? != 0 ]; then
     if [ $INSTALL_PYTHON3 == 1 ]; then
-        $INSTALL_CMD install -y python3 python3-pip || exit 1
+        $INSTALL_CMD -q install -y python3 python3-pip || exit 1
         PYTHON_EXE=$(which python3)
     else
         echo Please install python3.8 or newer >&2;
@@ -81,7 +81,7 @@ fi
 $PYTHON_EXE -m pip 2>&1 1> /dev/null
 if [ $? != 0 ]; then
     if [ $INSTALL_PIP == 1 ]; then
-        $INSTALL_CMD install -y python${PYTHON_VERSION}-pip || exit 1
+        $INSTALL_CMD -q install -y python${PYTHON_VERSION}-pip || exit 1
     else
         echo Please install python${PYTHON_VERSION}-pip >&2;
         exit 1
@@ -92,7 +92,7 @@ fi
 $PYTHON_EXE -m virtualenv --version 2>&1 > /dev/null
 if [ $? != 0 ]; then
     if [ $INSTALL_VIRTUALENV ]; then
-        $PYTHON_EXE -m pip install virtualenv || exit 1
+        $PYTHON_EXE -m pip install -q virtualenv || exit 1
     else
         echo Please install virtualenv for $PYTHON_EXE >&2
         exit 1
@@ -104,7 +104,7 @@ $PYTHON_EXE -m virtualenv "$VENV" || exit 1
 source "$VENV/bin/activate" || exit 1
 # not sure why but pip gets confused installing frozendict locally
 # if you don't install it first. It has no dependencies so this is safe.
-pip install --force-reinstall packages/* || exit 1
+pip install -q --force-reinstall packages/* || exit 1
 
 cat > $VENV/bin/azge <<EOF
 #!$VENV/bin/python
